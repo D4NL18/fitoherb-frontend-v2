@@ -68,7 +68,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
   public featuredSuppliers = computed(() => {
     return [...this.suppliersService.suppliers()]
       .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
-      .slice(0, 12)
+      .slice(0, 14)
       .map(s => {
         let url = s.imageUrl;
         if (
