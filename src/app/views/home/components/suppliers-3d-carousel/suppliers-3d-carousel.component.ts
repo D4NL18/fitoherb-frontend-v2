@@ -29,6 +29,7 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
   private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly host = inject(ElementRef);
 
   suppliers = input<SupplierRes[]>([]);
 
@@ -37,8 +38,8 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
 
   readonly fallbackImage = '/assets/images/fitoherb-leaf-icon.png';
 
-  private readonly RADIUS_FACTOR = 1.15;
-  private readonly AUTO_SPEED = 4.5; // deg/s (rotação lenta e contínua)
+  private readonly RADIUS_FACTOR = 1.2;
+  private readonly AUTO_SPEED = 2.2; // deg/s (rotação lenta e contínua)
   private readonly IDLE_RESUME_SECONDS = 2.5; // pausa após arrastar antes de voltar a rodar
 
   private st = { rot: 0 };
@@ -292,10 +293,31 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
     const n = cards.length;
     if (n === 0) return;
 
-    const w = cards[0].offsetWidth || 220;
     const step = 360 / n;
-    const denom = Math.tan(Math.PI / Math.max(n, 2));
-    this.radius = Math.round(((w / 2) / denom) * this.RADIUS_FACTOR);
+    const stage = this.stageRef?.nativeElement;
+    const stageW = stage?.clientWidth || window.innerWidth;
+    const p = parseFloat(stage ? getComputedStyle(stage).perspective : '') || 2600;
+    const tan = Math.tan(Math.PI / Math.max(n, 2));
+
+    // Raio do anel para o espacamento desejado entre cards (RADIUS_FACTOR) e raio
+    // maximo para a curva completa caber no palco (projecao: x = R*p/(p+R)).
+    // Resolve a largura w do card em que os dois coincidem: o anel preenche o
+    // palco mantendo sempre o mesmo espacamento, em qualquer largura de tela.
+    const ringR = (w: number) => (w / 2 / tan) * this.RADIUS_FACTOR;
+    const fitR = (w: number) => {
+      const half = Math.max(stageW / 2 - w * 0.1, 1);
+      return (half * p) / (p - half);
+    };
+    let lo = 90;
+    let hi = 340;
+    for (let k = 0; k < 24; k++) {
+      const mid = (lo + hi) / 2;
+      if (ringR(mid) < fitR(mid)) lo = mid;
+      else hi = mid;
+    }
+    const w = Math.round((lo + hi) / 2);
+    (this.host.nativeElement as HTMLElement).style.setProperty('--w', `${w}px`);
+    this.radius = Math.round(ringR(w));
 
     cards.forEach((c, i) => {
       c.style.transform = `rotateY(${i * step}deg) translateZ(${this.radius}px)`;

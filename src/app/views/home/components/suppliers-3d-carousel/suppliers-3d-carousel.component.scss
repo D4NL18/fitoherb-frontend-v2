@@ -1,7 +1,7 @@
 :host {
   display: block;
   width: 100%;
-  --w: clamp(165px, 18vw, 230px);
+  --w: clamp(150px, 14vw, 190px);
   --h: calc(var(--w) * 1.28);
 }
 
@@ -16,14 +16,14 @@
 .stage {
   position: relative;
   width: 100%;
-  height: calc(var(--h) + 110px);
+  height: calc(var(--h) + 70px);
   display: grid;
   place-items: center;
-  perspective: 1400px;
+  perspective: 2600px;
   cursor: grab;
   touch-action: pan-y;
   user-select: none;
-  overflow: hidden;
+  overflow: visible;
 
   &.drag {
     cursor: grabbing;
@@ -41,7 +41,7 @@
   position: absolute;
   inset: 0;
   border-radius: 20px;
-  padding: 1rem;
+  padding: 0.8rem;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -76,7 +76,7 @@
   min-height: 0;
   background: #ffffff;
   border-radius: 14px;
-  padding: 0.9rem;
+  padding: 0.55rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -99,7 +99,7 @@
 
   h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: 600;
     color: var(--text-strong, #1a1a12);
     white-space: nowrap;
@@ -110,7 +110,7 @@
   .product-count {
     display: inline-block;
     margin-top: 0.25rem;
-    font-size: 0.78rem;
+    font-size: 0.92rem;
     font-weight: 500;
     color: var(--color-primary, #38582f);
   }
@@ -171,7 +171,7 @@
 
 .carousel-skeleton {
   width: 100%;
-  height: calc(var(--h) + 110px);
+  height: calc(var(--h) + 70px);
   display: flex;
   align-items: center;
   justify-content: center;
