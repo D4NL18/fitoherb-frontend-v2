@@ -48,21 +48,21 @@
   justify-content: space-between;
   background: linear-gradient(175deg, #ffffff 0%, #f4f9f1 100%);
   box-shadow:
-    0 20px 45px rgba(26, 45, 20, 0.12),
+    0 12px 24px rgba(26, 45, 20, 0.1),
     inset 0 0 0 1px rgba(56, 88, 47, 0.14);
   backface-visibility: visible;
-  -webkit-box-reflect: below 8px
-    linear-gradient(transparent 72%, rgba(255, 255, 255, 0.14));
+  will-change: transform;
+  contain: layout style paint;
   cursor: pointer;
 
-  &::after {
-    content: "";
+  .card-dim {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background: #101c0d;
-    opacity: var(--dim, 0);
+    opacity: 0;
     pointer-events: none;
+    will-change: opacity;
   }
 
   &:focus-visible {
