@@ -38,12 +38,25 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
 
   readonly fallbackImage = '/assets/images/fitoherb-leaf-icon.png';
 
+  private readonly REF_RING_COUNT = 14;
   private readonly RADIUS_FACTOR = 1.2;
-  private readonly AUTO_SPEED = 2.2; // deg/s (rotação lenta e contínua)
+  private readonly AUTO_CARDS_PER_SEC = 0.086; // mesma velocidade angular do anel original de 14 cards (2.2 deg/s)
   private readonly IDLE_RESUME_SECONDS = 2.5; // pausa após arrastar antes de voltar a rodar
+  private readonly LUT_SIZE = 512;
 
-  private st = { rot: 0 };
+  private st = { offset: 0 };
   private radius = 420;
+  private rx = 420;
+  private cardSpacing = 240;
+  private extraDepth = 0;
+  private lutX = new Float32Array(this.LUT_SIZE);
+  private lutZ = new Float32Array(this.LUT_SIZE);
+  private lutRotY = new Float32Array(this.LUT_SIZE);
+  private cachedCards: HTMLElement[] = [];
+  private cachedDims: (HTMLElement | null)[] = [];
+  private lastDims: string[] = [];
+  private isInViewport = true;
+  private intersectionObserver: IntersectionObserver | null = null;
   private dragging = false;
   private didDrag = false;
   private pointerCaptured = false;
@@ -111,15 +124,30 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
       this.ensureStageListeners();
       this.layout();
 
+      if (typeof IntersectionObserver !== 'undefined') {
+        this.intersectionObserver = new IntersectionObserver(
+          entries => {
+            this.isInViewport = entries[0]?.isIntersecting ?? true;
+            if (this.isInViewport) {
+              this.lastTime = performance.now();
+            }
+          },
+          { rootMargin: '120px 0px' }
+        );
+        this.intersectionObserver.observe(this.host.nativeElement as HTMLElement);
+      }
+
       if (!this.reduceMotion) {
         this.lastTime = performance.now();
         const tick = (now: number) => {
           const dt = Math.min((now - this.lastTime) / 1000, 0.1);
           this.lastTime = now;
-          this.idle += dt;
-          if (!this.dragging && !gsap.isTweening(this.st) && this.idle >= this.IDLE_RESUME_SECONDS) {
-            this.st.rot += this.AUTO_SPEED * dt;
-            this.apply();
+          if (this.isInViewport) {
+            this.idle += dt;
+            if (!this.dragging && !gsap.isTweening(this.st) && this.idle >= this.IDLE_RESUME_SECONDS) {
+              this.st.offset -= this.AUTO_CARDS_PER_SEC * dt;
+              this.apply();
+            }
           }
           this.rafId = requestAnimationFrame(tick);
         };
@@ -135,6 +163,8 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
           cancelAnimationFrame(this.layoutRafId);
           this.layoutRafId = null;
         }
+        this.intersectionObserver?.disconnect();
+        this.intersectionObserver = null;
         gsap.killTweensOf(this.st);
         this.cleanupStageListeners?.();
         this.cleanupStageListeners = null;
@@ -183,8 +213,9 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
       }
 
       if (this.didDrag) {
-        this.vel = dx * 0.35;
-        this.st.rot += dx * 0.35;
+        const deltaCards = (dx * 1.15) / Math.max(this.cardSpacing, 1);
+        this.vel = deltaCards;
+        this.st.offset += deltaCards;
         this.idle = 0;
         this.apply();
       }
@@ -222,10 +253,9 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
 
       const cards = this.getCards();
       if (cards.length > 0) {
-        const step = 360 / cards.length;
         const inertia = this.vel * 14;
         gsap.to(this.st, {
-          rot: Math.round((this.st.rot + inertia) / step) * step,
+          offset: Math.round(this.st.offset + inertia),
           duration: 1.2,
           ease: 'power3.out',
           onUpdate: () => this.apply(),
@@ -270,8 +300,7 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
 
   onImageError(event: Event): void {
     const img = event.target as HTMLImageElement | null;
-    if (!img || img.dataset['fallbackApplied'] === 'true') return;
-    img.dataset['fallbackApplied'] = 'true';
+    if (!img || img.src.endsWith(this.fallbackImage)) return;
     img.src = this.fallbackImage;
   }
 
@@ -289,21 +318,29 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
 
   private layout(): void {
     this.ensureStageListeners();
-    const cards = this.getCards();
-    const n = cards.length;
+    const ring = this.ringRef?.nativeElement;
+    if (!ring) return;
+
+    this.cachedCards = this.getCards();
+    this.cachedDims = this.cachedCards.map(c => c.querySelector('.card-dim') as HTMLElement | null);
+    this.lastDims = new Array(this.cachedCards.length).fill('');
+
+    const n = this.cachedCards.length;
     if (n === 0) return;
 
-    const step = 360 / n;
+    ring.style.transform = 'none';
+
     const stage = this.stageRef?.nativeElement;
     const stageW = stage?.clientWidth || window.innerWidth;
     const p = parseFloat(stage ? getComputedStyle(stage).perspective : '') || 2600;
-    const tan = Math.tan(Math.PI / Math.max(n, 2));
 
-    // Raio do anel para o espacamento desejado entre cards (RADIUS_FACTOR) e raio
-    // maximo para a curva completa caber no palco (projecao: x = R*p/(p+R)).
-    // Resolve a largura w do card em que os dois coincidem: o anel preenche o
-    // palco mantendo sempre o mesmo espacamento, em qualquer largura de tela.
-    const ringR = (w: number) => (w / 2 / tan) * this.RADIUS_FACTOR;
+    // Calcula o tamanho grande dos cards e a largura horizontal (radius) exatamente
+    // como no anel de referência de 14 cards, preservando a mesma quantidade visível
+    // na frente e a mesma largura do palco.
+    const refN = Math.min(n, this.REF_RING_COUNT);
+    const refTan = Math.tan(Math.PI / Math.max(refN, 2));
+
+    const ringR = (w: number) => (w / 2 / refTan) * this.RADIUS_FACTOR;
     const fitR = (w: number) => {
       const half = Math.max(stageW / 2 - w * 0.1, 1);
       return (half * p) / (p - half);
@@ -317,37 +354,188 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
     }
     const w = Math.round((lo + hi) / 2);
     (this.host.nativeElement as HTMLElement).style.setProperty('--w', `${w}px`);
-    this.radius = Math.round(ringR(w));
 
-    cards.forEach((c, i) => {
-      c.style.transform = `rotateY(${i * step}deg) translateZ(${this.radius}px)`;
-    });
+    this.radius = Math.round(ringR(w));
+    const circlePerimeter = 2 * Math.PI * this.radius;
+
+    // Quando há mais de 14 fornecedores, mantém o tamanho dos cards e o arco frontal
+    // de referência, alongando a profundidade em um oval arredondado e ajustando rx
+    // para que a projeção horizontal permaneça alinhada às bordas do título da seção.
+    const desiredSpacing = circlePerimeter / refN;
+    const targetPerimeter = Math.max(circlePerimeter, n * desiredSpacing);
+    const targetHalfW = stageW / 2;
+
+    let rx = this.radius;
+    let extraDepth = 0;
+
+    for (let pass = 0; pass < 3; pass++) {
+      const basePerimeter = this.measureOvalPerimeter(rx, this.radius, 0);
+      if (targetPerimeter <= basePerimeter + 1) {
+        extraDepth = 0;
+      } else {
+        let eLo = 0;
+        let eHi = targetPerimeter;
+        for (let k = 0; k < 20; k++) {
+          const eMid = (eLo + eHi) / 2;
+          if (this.measureOvalPerimeter(rx, this.radius, eMid) < targetPerimeter) eLo = eMid;
+          else eHi = eMid;
+        }
+        extraDepth = (eLo + eHi) / 2;
+      }
+
+      const maxProjX = this.measureMaxProjX(rx, this.radius, extraDepth, w, p);
+      if (maxProjX > 0) {
+        rx *= targetHalfW / maxProjX;
+      }
+    }
+
+    this.rx = rx;
+    this.extraDepth = extraDepth;
+
+    const actualPerimeter = this.buildOvalLut(this.rx, this.radius, this.extraDepth);
+    this.cardSpacing = actualPerimeter / n;
+
     this.apply();
   }
 
+  private sampleOvalPoint(
+    rx: number,
+    R: number,
+    E: number,
+    t: number
+  ): { x: number; z: number; rotY: number } {
+    const c = Math.cos(t);
+    const s = Math.sin(t);
+    const u = (1 - c) * 0.5;
+    const x = rx * s;
+    const z = -2 * R * u - E * u * u;
+    const dx = rx * c;
+    const dz = -(R + E * u) * s;
+    let rotY = (Math.atan2(-dz, dx) * 180) / Math.PI;
+    if (rotY < 0) rotY += 360;
+    return { x, z, rotY };
+  }
+
+  private measureMaxProjX(rx: number, R: number, E: number, w: number, p: number): number {
+    const steps = 96;
+    const halfW = w * 0.5;
+    let maxX = 0;
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * Math.PI;
+      const c = Math.cos(t);
+      const s = Math.sin(t);
+      const u = (1 - c) * 0.5;
+      const x = rx * s;
+      const z = -2 * R * u - E * u * u;
+      const dx = rx * c;
+      const dz = -(R + E * u) * s;
+      const rotRad = Math.atan2(-dz, dx);
+      const edgeX = x + halfW * Math.abs(Math.cos(rotRad));
+      const edgeZ = z - halfW * Math.abs(Math.sin(rotRad));
+      const projX = (edgeX * p) / Math.max(p - edgeZ, 1);
+      if (projX > maxX) maxX = projX;
+    }
+    return maxX;
+  }
+
+  private measureOvalPerimeter(rx: number, R: number, E: number): number {
+    const steps = 160;
+    let total = 0;
+    let prevX = 0;
+    let prevZ = 0;
+    for (let i = 1; i <= steps; i++) {
+      const t = (i / steps) * Math.PI;
+      const c = Math.cos(t);
+      const u = (1 - c) * 0.5;
+      const x = rx * Math.sin(t);
+      const z = -2 * R * u - E * u * u;
+      total += Math.hypot(x - prevX, z - prevZ);
+      prevX = x;
+      prevZ = z;
+    }
+    return total * 2;
+  }
+
+  private buildOvalLut(rx: number, R: number, E: number): number {
+    const samples = this.LUT_SIZE * 2;
+    const rawT = new Float32Array(samples + 1);
+    const cumLen = new Float32Array(samples + 1);
+    let prevX = 0;
+    let prevZ = 0;
+
+    for (let i = 1; i <= samples; i++) {
+      const t = (i / samples) * Math.PI * 2;
+      const c = Math.cos(t);
+      const u = (1 - c) * 0.5;
+      const x = rx * Math.sin(t);
+      const z = -2 * R * u - E * u * u;
+      rawT[i] = t;
+      cumLen[i] = cumLen[i - 1] + Math.hypot(x - prevX, z - prevZ);
+      prevX = x;
+      prevZ = z;
+    }
+
+    const totalLen = cumLen[samples];
+    let cursor = 0;
+
+    for (let i = 0; i < this.LUT_SIZE; i++) {
+      const targetS = (i / this.LUT_SIZE) * totalLen;
+      while (cursor < samples - 1 && cumLen[cursor + 1] < targetS) {
+        cursor++;
+      }
+      const segLen = cumLen[cursor + 1] - cumLen[cursor];
+      const frac = segLen > 0 ? (targetS - cumLen[cursor]) / segLen : 0;
+      const t = rawT[cursor] + frac * (rawT[cursor + 1] - rawT[cursor]);
+      const pt = this.sampleOvalPoint(rx, R, E, t);
+      this.lutX[i] = pt.x;
+      this.lutZ[i] = pt.z;
+      this.lutRotY[i] = pt.rotY;
+    }
+
+    return totalLen;
+  }
+
   private apply(): void {
-    const ring = this.ringRef?.nativeElement;
-    if (!ring) return;
-    const cards = this.getCards();
+    const cards = this.cachedCards;
     const n = cards.length;
     if (n === 0) return;
 
-    const step = 360 / n;
-    ring.style.transform = `translateZ(${-this.radius}px) rotateY(${this.st.rot}deg)`;
-    cards.forEach((c, i) => {
-      const a = (((i * step + this.st.rot) % 360) + 540) % 360 - 180;
-      const dim = Math.min(0.65, (Math.abs(a) / 180) * 0.85).toFixed(3);
-      c.style.setProperty('--dim', dim);
-    });
+    const lutSize = this.LUT_SIZE;
+    const invTwoR = 1 / Math.max(2 * this.radius, 1);
+
+    for (let i = 0; i < n; i++) {
+      const norm = (((i + this.st.offset) / n) % 1 + 1) % 1;
+      const f = norm * lutSize;
+      const idx0 = Math.floor(f) % lutSize;
+      const idx1 = (idx0 + 1) % lutSize;
+      const frac = f - Math.floor(f);
+
+      const x = this.lutX[idx0] + (this.lutX[idx1] - this.lutX[idx0]) * frac;
+      const z = this.lutZ[idx0] + (this.lutZ[idx1] - this.lutZ[idx0]) * frac;
+      const r0 = this.lutRotY[idx0];
+      const r1 = idx1 === 0 ? 360 : this.lutRotY[idx1];
+      const rotY = r0 + (r1 - r0) * frac;
+
+      cards[i].style.transform = `translate3d(${x.toFixed(1)}px,0px,${z.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg)`;
+
+      const depthRatio = Math.min(1, Math.max(0, -z) * invTwoR);
+      const dim = Math.min(0.65, depthRatio * 0.85).toFixed(2);
+      if (this.lastDims[i] !== dim) {
+        this.lastDims[i] = dim;
+        const dimEl = this.cachedDims[i];
+        if (dimEl) {
+          dimEl.style.opacity = dim;
+        }
+      }
+    }
   }
 
   private snap(): void {
     const cards = this.getCards();
     if (cards.length === 0) return;
-    const step = 360 / cards.length;
-    const target = Math.round(this.st.rot / step) * step;
+    const target = Math.round(this.st.offset);
     gsap.to(this.st, {
-      rot: target,
+      offset: target,
       duration: this.reduceMotion ? 0 : 0.8,
       ease: 'power3.out',
       onUpdate: () => this.apply(),
@@ -358,11 +546,10 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
   private go(dir: number): void {
     const cards = this.getCards();
     if (cards.length === 0) return;
-    const step = 360 / cards.length;
     gsap.killTweensOf(this.st);
-    this.st.rot = Math.round(this.st.rot / step) * step;
+    this.st.offset = Math.round(this.st.offset);
     gsap.to(this.st, {
-      rot: this.st.rot - dir * step,
+      offset: this.st.offset - dir,
       duration: this.reduceMotion ? 0 : 0.8,
       ease: 'power3.inOut',
       onUpdate: () => this.apply(),
