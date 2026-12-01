@@ -18,6 +18,7 @@
                 [alt]="supplier.name"
                 draggable="false"
                 loading="lazy"
+                decoding="async"
                 (error)="onImageError($event)"
               />
             </div>
@@ -29,6 +30,7 @@
                 {{ supplier.count === 1 ? 'produto' : 'produtos' }}
               </span>
             </div>
+            <div class="card-dim" aria-hidden="true"></div>
           </article>
         }
       </div>
