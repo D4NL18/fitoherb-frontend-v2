@@ -39,7 +39,12 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
   readonly fallbackImage = '/assets/images/fitoherb-leaf-icon.png';
 
   private readonly REF_RING_COUNT = 14;
-  private readonly RADIUS_FACTOR = 1.2;
+  private readonly MOBILE_BREAKPOINT = 768;
+  private readonly MOBILE_REF_RING_COUNT = 10;
+  private readonly MOBILE_RADIUS_FACTOR = 1.06;
+  private readonly MOBILE_MIN_CARD_W = 185;
+  private readonly MOBILE_MAX_CARD_W = 220;
+  private readonly RADIUS_FACTOR = 1.14;
   private readonly AUTO_CARDS_PER_SEC = 0.086; // mesma velocidade angular do anel original de 14 cards (2.2 deg/s)
   private readonly IDLE_RESUME_SECONDS = 2.5; // pausa após arrastar antes de voltar a rodar
   private readonly LUT_SIZE = 512;
@@ -334,33 +339,43 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
     const stageW = stage?.clientWidth || window.innerWidth;
     const p = parseFloat(stage ? getComputedStyle(stage).perspective : '') || 2600;
 
-    // Calcula o tamanho grande dos cards e a largura horizontal (radius) exatamente
-    // como no anel de referência de 14 cards, preservando a mesma quantidade visível
-    // na frente e a mesma largura do palco.
-    const refN = Math.min(n, this.REF_RING_COUNT);
+    // No desktop (> 768px), preserva exatamente o anel de referência de 14 cards.
+    // No mobile (<= 768px), mantém o card frontal grande e usa um arco mais aberto (8 cards
+    // de referência) sem achatar rx, evitando que os cards laterais fiquem espremidos a ~75deg.
+    const isMobile = window.innerWidth <= this.MOBILE_BREAKPOINT;
+    const refRingCount = isMobile ? this.MOBILE_REF_RING_COUNT : this.REF_RING_COUNT;
+    const radiusFactor = isMobile ? this.MOBILE_RADIUS_FACTOR : this.RADIUS_FACTOR;
+    const refN = Math.min(n, refRingCount);
     const refTan = Math.tan(Math.PI / Math.max(refN, 2));
 
-    const ringR = (w: number) => (w / 2 / refTan) * this.RADIUS_FACTOR;
-    const fitR = (w: number) => {
-      const half = Math.max(stageW / 2 - w * 0.1, 1);
-      return (half * p) / (p - half);
-    };
-    let lo = 90;
-    let hi = 340;
-    for (let k = 0; k < 24; k++) {
-      const mid = (lo + hi) / 2;
-      if (ringR(mid) < fitR(mid)) lo = mid;
-      else hi = mid;
+    const ringR = (w: number) => (w / 2 / refTan) * radiusFactor;
+    let w: number;
+    if (isMobile) {
+      w = Math.round(
+        Math.min(this.MOBILE_MAX_CARD_W, Math.max(this.MOBILE_MIN_CARD_W, stageW * 0.58))
+      );
+    } else {
+      const fitR = (cardW: number) => {
+        const half = Math.max(stageW / 2 - cardW * 0.1, 1);
+        return (half * p) / (p - half);
+      };
+      let lo = 90;
+      let hi = 340;
+      for (let k = 0; k < 24; k++) {
+        const mid = (lo + hi) / 2;
+        if (ringR(mid) < fitR(mid)) lo = mid;
+        else hi = mid;
+      }
+      w = Math.round((lo + hi) / 2);
     }
-    const w = Math.round((lo + hi) / 2);
     (this.host.nativeElement as HTMLElement).style.setProperty('--w', `${w}px`);
 
     this.radius = Math.round(ringR(w));
     const circlePerimeter = 2 * Math.PI * this.radius;
 
-    // Quando há mais de 14 fornecedores, mantém o tamanho dos cards e o arco frontal
-    // de referência, alongando a profundidade em um oval arredondado e ajustando rx
-    // para que a projeção horizontal permaneça alinhada às bordas do título da seção.
+    // Quando há mais fornecedores que o anel de referência, mantém o tamanho dos cards e o arco
+    // frontal, alongando a profundidade em um oval arredondado. No desktop, ajusta rx para alinhar
+    // a projeção horizontal ao palco; no mobile, preserva rx = radius para manter a curva suave.
     const desiredSpacing = circlePerimeter / refN;
     const targetPerimeter = Math.max(circlePerimeter, n * desiredSpacing);
     const targetHalfW = stageW / 2;
@@ -368,7 +383,8 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
     let rx = this.radius;
     let extraDepth = 0;
 
-    for (let pass = 0; pass < 3; pass++) {
+    const passes = isMobile ? 1 : 3;
+    for (let pass = 0; pass < passes; pass++) {
       const basePerimeter = this.measureOvalPerimeter(rx, this.radius, 0);
       if (targetPerimeter <= basePerimeter + 1) {
         extraDepth = 0;
@@ -383,9 +399,11 @@ export class Suppliers3dCarouselComponent implements AfterViewInit {
         extraDepth = (eLo + eHi) / 2;
       }
 
-      const maxProjX = this.measureMaxProjX(rx, this.radius, extraDepth, w, p);
-      if (maxProjX > 0) {
-        rx *= targetHalfW / maxProjX;
+      if (!isMobile) {
+        const maxProjX = this.measureMaxProjX(rx, this.radius, extraDepth, w, p);
+        if (maxProjX > 0) {
+          rx *= targetHalfW / maxProjX;
+        }
       }
     }
 
