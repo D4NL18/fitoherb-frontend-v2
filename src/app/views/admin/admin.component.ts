@@ -41,7 +41,8 @@ import { UsersService } from '../../services/users/users.service';
 import { AuthService } from '../../services/auth/auth.service';
 
 import { TableColumn } from './types/TableColumn.interface';
-import { TokenService } from '../../services/token/token.service';
+import { SessionService } from '../../services/session/session.service';
+import { Cargo } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 import { BannersService } from '../../services/banners/banners.service';
 import { RoutesTutorialModalComponent } from './components/routes-tutorial-modal/routes-tutorial-modal.component';
@@ -85,7 +86,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly usersService = inject(UsersService);
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
-  private readonly tokenService = inject(TokenService);
+  private readonly session = inject(SessionService);
   private readonly bannersService = inject(BannersService);
 
   readonly isRoutesTutorialOpen = signal<boolean>(false);
@@ -99,7 +100,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   modalMode = signal<'create' | 'edit'>('create');
   selectedItem = signal<any>(null);
   focusImageUpload = signal<boolean>(false);
-  currentUserRole = signal<'ADMIN' | 'USER' | 'SELLER' | null>(null);
+  currentUserRole = signal<Cargo | null>(null);
 
   curationPendingItems = signal<CurationPendingItem[]>([]);
   isCurationLoading = signal<boolean>(false);
@@ -245,40 +246,12 @@ export class AdminComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const cachedRole = this.tokenService.getUserRole();
-    if (cachedRole) {
-      this.currentUserRole.set(cachedRole);
-      if (cachedRole === 'SELLER') {
-        this.pageTitle.set('Rotas');
-      } else {
-        this.categoryService.getAll();
-        this.suppliersService.getAll();
-        this.bannersService.getActive();
-        this.loadCurationPending();
-      }
-    }
-
-    const email = this.tokenService.getUserEmail();
-    if (email) {
-      this.usersService.getByEmail(email).subscribe({
-        next: (user) => {
-          this.currentUserRole.set(user.role);
-          if (user.role === 'SELLER') {
-            this.pageTitle.set('Rotas');
-          } else {
-            this.categoryService.getAll();
-            this.suppliersService.getAll();
-            this.bannersService.getActive();
-            this.loadCurationPending();
-          }
-        },
-        error: (err) => console.error('Failed to load user role', err)
-      });
-    } else if (!cachedRole) {
-      this.categoryService.getAll();
-      this.suppliersService.getAll();
-      this.bannersService.getActive();
-      this.loadCurationPending();
+    // P-500: cargo vem do SessionService (GET /auth/me), já resolvido pelo guard da rota.
+    const cargo = this.session.cargo();
+    if (cargo) {
+      this.aplicarCargo(cargo);
+    } else {
+      this.session.carregar().subscribe((sessao) => this.aplicarCargo(sessao?.role ?? null));
     }
 
     this.search.valueChanges
@@ -292,6 +265,18 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.currentPage.set(0);
       this.loadData();
     });
+  }
+
+  private aplicarCargo(cargo: Cargo | null): void {
+    this.currentUserRole.set(cargo);
+    if (cargo === 'SELLER') {
+      this.pageTitle.set('Rotas');
+      return;
+    }
+    this.categoryService.getAll();
+    this.suppliersService.getAll();
+    this.bannersService.getActive();
+    this.loadCurationPending();
   }
 
   loadCurationPending(): void {
@@ -686,13 +671,9 @@ export class AdminComponent implements OnInit, OnDestroy {
         this.loadData();
 
         if (type === 'Usuários') {
-          const email = this.tokenService.getUserEmail();
-          if (email) {
-            this.usersService.getByEmail(email).subscribe({
-              next: (user) => this.currentUserRole.set(user.role),
-              error: (err) => console.error('Failed to load user role', err)
-            });
-          }
+          this.session.carregar(true).subscribe((sessao) => {
+            if (sessao) this.currentUserRole.set(sessao.role);
+          });
         }
 
         const msgSucesso = isEdit ? 'Atualizado com sucesso!' : 'Cadastrado com sucesso!';
@@ -803,7 +784,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
 
     const newPassword = this.passwordForm.get('newPassword')?.value;
-    const currentUserEmail = this.tokenService.getUserEmail();
+    const currentUserEmail = this.session.email();
 
     if (!currentUserEmail) {
       this.showFeedback(401, 'Sessão inválida. Por favor, faça login novamente.');

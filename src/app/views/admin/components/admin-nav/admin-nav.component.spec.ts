@@ -1,28 +1,56 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 
 import { AdminNavComponent } from './admin-nav.component';
+import { SessionService } from '../../../../services/session/session.service';
+import { Cargo } from '../../../../types/auth/SessaoRes.interface';
 
 describe('AdminNavComponent', () => {
   let component: AdminNavComponent;
   let fixture: ComponentFixture<AdminNavComponent>;
+  const cargoSessao = signal<Cargo | null>(null);
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()], 
+    cargoSessao.set(null);
+    await TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SessionService, useValue: { cargo: cargoSessao.asReadonly() } }
+      ],
       imports: [AdminNavComponent]
-    })
-    .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(AdminNavComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('activeTab', 'products');
+    fixture.componentRef.setInput('activeTab', 'Produtos');
     fixture.detectChanges();
   });
+
+  const rotulos = () => component.tabs().map((t) => t.label);
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('usa o cargo do SessionService quando o pai não informa (mesmas abas de hoje)', () => {
+    cargoSessao.set('SELLER');
+    expect(rotulos()).toEqual(['Rotas', 'Alterar Senha']);
+
+    cargoSessao.set('USER');
+    expect(rotulos()).toEqual(['Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Alterar Senha']);
+
+    cargoSessao.set('ADMIN');
+    expect(rotulos()).toEqual([
+      'Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Usuários', 'Rotas', 'Alterar Senha'
+    ]);
+  });
+
+  it('prioriza o cargo informado pelo AdminComponent', () => {
+    cargoSessao.set('ADMIN');
+    fixture.componentRef.setInput('userRole', 'SELLER');
+    expect(rotulos()).toEqual(['Rotas', 'Alterar Senha']);
+  });
 });
-
-

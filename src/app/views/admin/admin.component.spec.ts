@@ -4,14 +4,18 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { AdminComponent } from './admin.component';
-import { TokenService } from '../../services/token/token.service';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
+import { SessionService } from '../../services/session/session.service';
+import { Cargo } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 
 describe('AdminComponent', () => {
   let component: AdminComponent;
   let fixture: ComponentFixture<AdminComponent>;
   let httpMock: HttpTestingController;
-  let tokenServiceSpy: jasmine.SpyObj<TokenService>;
+  let cargoSessao: ReturnType<typeof signal<Cargo | null>>;
+  let sessionStub: Partial<SessionService>;
 
   const pendingItemMock: any = {
     slug: 'creatina-300g-black-skull',
@@ -61,9 +65,12 @@ describe('AdminComponent', () => {
   };
 
   beforeEach(async () => {
-    tokenServiceSpy = jasmine.createSpyObj('TokenService', ['getUserRole', 'getUserEmail', 'getToken', 'isAuthenticated']);
-    tokenServiceSpy.getUserRole.and.returnValue('ADMIN');
-    tokenServiceSpy.getUserEmail.and.returnValue(null);
+    cargoSessao = signal<Cargo | null>('ADMIN');
+    sessionStub = {
+      cargo: cargoSessao.asReadonly(),
+      email: signal<string | null>(null).asReadonly(),
+      carregar: () => of(null)
+    };
 
     await TestBed.configureTestingModule({
       imports: [AdminComponent],
@@ -71,7 +78,7 @@ describe('AdminComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: TokenService, useValue: tokenServiceSpy }
+        { provide: SessionService, useValue: sessionStub }
       ]
     }).compileComponents();
 
@@ -120,7 +127,7 @@ describe('AdminComponent', () => {
     expect(panelEl.textContent).toContain('Creatina 300g');
 
     // Act — repeat for USER role
-    tokenServiceSpy.getUserRole.and.returnValue('USER');
+    cargoSessao.set('USER');
     const userFixture = TestBed.createComponent(AdminComponent);
     userFixture.detectChanges();
     flushInitialAdminRequests(true);
@@ -134,7 +141,7 @@ describe('AdminComponent', () => {
     // Drain initial ADMIN fixture requests first
     httpMock.match(() => true).forEach((r) => r.flush({ data: [], content: [] }));
 
-    tokenServiceSpy.getUserRole.and.returnValue('SELLER');
+    cargoSessao.set('SELLER');
     const sellerFixture = TestBed.createComponent(AdminComponent);
 
     // Act

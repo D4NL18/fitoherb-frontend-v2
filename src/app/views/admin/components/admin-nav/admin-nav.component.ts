@@ -2,6 +2,8 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../../services/auth/auth.service';
+import { SessionService } from '../../../../services/session/session.service';
+import { Cargo } from '../../../../types/auth/SessaoRes.interface';
 
 export type AdminTab = 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Rotas' | 'Alterar Senha';
 
@@ -15,9 +17,13 @@ export type AdminTab = 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fo
 export class AdminNavComponent {
   router = inject(Router);
   authService = inject(AuthService);
+  private readonly session = inject(SessionService);
 
   activeTab = input.required<AdminTab>();
-  userRole = input<'ADMIN' | 'USER' | 'SELLER' | null>(null);
+  userRole = input<Cargo | null>(null);
+
+  /** Cargo efetivo: o informado pelo AdminComponent ou, na falta dele, o do SessionService (P-500). */
+  readonly cargo = computed<Cargo | null>(() => this.userRole() ?? this.session.cargo());
   tabChange = output<AdminTab>();
 
   isMenuOpen = signal(false);
@@ -50,7 +56,7 @@ export class AdminNavComponent {
   // - Usuário (USER): Acesso aos CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {
-    const role = this.userRole();
+    const role = this.cargo();
     if (role === 'SELLER') {
       return this.sellerTabs;
     }
