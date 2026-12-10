@@ -12,10 +12,14 @@ export class CommercialRoutingService {
   private readonly aiBaseUrl = (environment as any).aiUrl || 'http://localhost:8000/api/v1';
 
   /**
-   * P-506: as rotas `/routing/*` da IA validam o cookie `fh_access` (AUTH_ENFORCED).
-   * Credenciais explícitas, independentes do interceptor; sem header CSRF (a IA não exige).
+   * P-506: as rotas `/routing/*` da IA validam o cookie `fh_access` (AUTH_ENFORCED) e
+   * exigem `X-Requested-With` em métodos que alteram estado (CSRF). Enviados aqui,
+   * explicitamente, só nas chamadas à IA; o chat público e terceiros não mudam.
    */
-  private readonly comCredenciais = { withCredentials: true } as const;
+  private readonly comCredenciais = {
+    withCredentials: true,
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  };
 
   optimizeRoute(request: OptimizeRouteRequest): Observable<OptimizeRouteResponse> {
     return this.http.post<OptimizeRouteResponse>(`${this.aiBaseUrl}/routing/optimize`, request, this.comCredenciais);

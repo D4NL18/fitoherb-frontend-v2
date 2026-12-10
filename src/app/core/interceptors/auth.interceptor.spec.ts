@@ -46,12 +46,12 @@ describe('authInterceptor', () => {
     req.flush([]);
   });
 
-  it('envia credenciais para a IA, mas sem o header CSRF', () => {
-    http.get(`${environment.aiUrl}/routing/search-address?q=x`).subscribe();
-    const req = httpMock.expectOne((r) => r.url.startsWith(environment.aiUrl));
+  it('não injeta o header CSRF em chamadas genéricas à IA (chat público inalterado; /routing/* envia por conta própria)', () => {
+    http.post(`${environment.aiUrl}/chat`, {}).subscribe();
+    const req = httpMock.expectOne(`${environment.aiUrl}/chat`);
     expect(req.request.withCredentials).toBeTrue();
     expect(req.request.headers.has('X-Requested-With')).toBeFalse();
-    req.flush([]);
+    req.flush({});
   });
 
   it('em 401 chama POST /auth/refresh e repete a requisição', () => {

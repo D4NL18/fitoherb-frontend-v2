@@ -18,14 +18,14 @@ describe('CommercialRoutingService (IA /routing/*)', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('envia o cookie (withCredentials) e nenhum header CSRF em optimize e recalculate', () => {
+  it('envia o cookie (withCredentials) e o header CSRF em optimize e recalculate', () => {
     service.optimizeRoute({} as never).subscribe();
     service.recalculateRoute({} as never).subscribe();
 
     for (const caminho of ['optimize', 'recalculate']) {
       const req = httpMock.expectOne(`${environment.aiUrl}/routing/${caminho}`);
       expect(req.request.withCredentials).toBeTrue();
-      expect(req.request.headers.has('X-Requested-With')).toBeFalse();
+      expect(req.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
       req.flush({});
     }
   });
@@ -38,7 +38,20 @@ describe('CommercialRoutingService (IA /routing/*)', () => {
     const reverso = httpMock.expectOne((r) => r.url.startsWith(`${environment.aiUrl}/routing/reverse-geocode`));
     expect(busca.request.withCredentials).toBeTrue();
     expect(reverso.request.withCredentials).toBeTrue();
+    expect(busca.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
+    expect(reverso.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
     busca.flush([]);
     reverso.flush({});
+  });
+
+  it('não envia credenciais nem header CSRF ao fallback de terceiros (Photon)', () => {
+    service.searchAddress('Rua A').subscribe();
+    httpMock
+      .expectOne((r) => r.url.startsWith(`${environment.aiUrl}/routing/search-address`))
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    const photon = httpMock.expectOne((r) => r.url.startsWith('https://photon.komoot.io'));
+    expect(photon.request.withCredentials).toBeFalse();
+    expect(photon.request.headers.has('X-Requested-With')).toBeFalse();
+    photon.flush({ features: [] });
   });
 });
