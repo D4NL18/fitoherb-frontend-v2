@@ -1,8 +1,8 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://fitoherb-backend-nkrtrtj5hq-uc.a.run.app',
+  apiUrl: 'https://api.fitoherb.com.br',
   imagesBaseUrl: 'https://fitoherb-backend-nkrtrtj5hq-uc.a.run.app',
-  aiUrl: 'https://fitoherb-ai-nkrtrtj5hq-uc.a.run.app/api/v1',
+  aiUrl: 'https://ai.fitoherb.com.br/api/v1',
   contactRecipient: 'comercial@fitoherb.com.br'
 };
 
