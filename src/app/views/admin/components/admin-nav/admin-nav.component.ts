@@ -5,7 +5,7 @@ import { AuthService } from '../../../../services/auth/auth.service';
 import { SessionService } from '../../../../services/session/session.service';
 import { Cargo } from '../../../../types/auth/SessaoRes.interface';
 
-export type AdminTab = 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Rotas' | 'Alterar Senha';
+export type AdminTab = 'Serviços' | 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Rotas' | 'Alterar Senha';
 
 @Component({
   selector: 'app-admin-nav',
@@ -29,6 +29,7 @@ export class AdminNavComponent {
   isMenuOpen = signal(false);
 
   private readonly adminTabs: { label: AdminTab, icon: string }[] = [
+    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Produtos', icon: 'fa-solid fa-box' },
     { label: 'Categorias de Produtos', icon: 'fa-solid fa-tags' },
     { label: 'Fornecedores', icon: 'fa-solid fa-truck-fast' },
@@ -39,6 +40,7 @@ export class AdminNavComponent {
   ];
 
   private readonly userTabs: { label: AdminTab, icon: string }[] = [
+    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Produtos', icon: 'fa-solid fa-box' },
     { label: 'Categorias de Produtos', icon: 'fa-solid fa-tags' },
     { label: 'Fornecedores', icon: 'fa-solid fa-truck-fast' },
@@ -47,11 +49,12 @@ export class AdminNavComponent {
   ];
 
   private readonly sellerTabs: { label: AdminTab, icon: string }[] = [
+    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Rotas', icon: 'fa-solid fa-route' },
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
-  // Regras P-100 e P-107:
+  // Regras P-100, P-107 e P-503 (aba "Serviços" sempre primeira):
   // - Vendedor (SELLER): Rotas e Alterar Senha
   // - Usuário (USER): Acesso aos CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas

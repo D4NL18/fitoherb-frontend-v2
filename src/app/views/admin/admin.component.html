@@ -10,7 +10,9 @@
     <div class="header-title-row">
       <h1>
         {{
-          pageTitle() === 'Alterar Senha'
+          pageTitle() === 'Serviços'
+            ? 'Serviços'
+            : pageTitle() === 'Alterar Senha'
             ? 'Segurança'
             : pageTitle() === 'Rotas'
               ? 'Roteirização Comercial'
@@ -31,7 +33,9 @@
     </div>
     <p>
       {{
-        pageTitle() === 'Alterar Senha'
+        pageTitle() === 'Serviços'
+          ? 'Acesse os sistemas e atalhos liberados para o seu cargo'
+          : pageTitle() === 'Alterar Senha'
           ? 'Atualize suas credenciais de acesso'
           : pageTitle() === 'Rotas'
             ? 'Planejamento e otimização inteligente de visitas a clientes'
@@ -40,7 +44,15 @@
     </p>
   </header>
 
-  @if (pageTitle() === 'Alterar Senha') {
+  @if (pageTitle() === 'Serviços') {
+    <app-hub-servicos
+      [servicos]="servicosDaSessao()"
+      [carregando]="sessaoCarregando()"
+      [erro]="sessaoComErro()"
+      (abrirAba)="onTabChange($event)"
+      (tentarNovamente)="recarregarServicos()"
+    ></app-hub-servicos>
+  } @else if (pageTitle() === 'Alterar Senha') {
     <div class="password-container">
       <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="password-card">
         <app-input
@@ -156,7 +168,7 @@
   }
 </section>
 
-@if (isEntityModalOpen() && pageTitle() !== 'Alterar Senha' && pageTitle() !== 'Rotas') {
+@if (isEntityModalOpen() && !isTabSemTabela()) {
   <app-modal-entity
     [type]="$any(pageTitle())"
     [mode]="modalMode()"

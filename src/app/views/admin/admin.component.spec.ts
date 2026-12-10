@@ -7,7 +7,7 @@ import { AdminComponent } from './admin.component';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { SessionService } from '../../services/session/session.service';
-import { Cargo } from '../../types/auth/SessaoRes.interface';
+import { Cargo, ServicoId } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 
 describe('AdminComponent', () => {
@@ -16,6 +16,15 @@ describe('AdminComponent', () => {
   let httpMock: HttpTestingController;
   let cargoSessao: ReturnType<typeof signal<Cargo | null>>;
   let sessionStub: Partial<SessionService>;
+  const servicosSessao = signal<ServicoId[]>([]);
+
+  /** Os testes pré-existentes exercitam a aba Produtos; desde P-503 a aba inicial é "Serviços". */
+  const criarNaAbaProdutos = () => {
+    const f = TestBed.createComponent(AdminComponent);
+    f.componentInstance.pageTitle.set('Produtos');
+    f.detectChanges();
+    return f;
+  };
 
   const pendingItemMock: any = {
     slug: 'creatina-300g-black-skull',
@@ -69,7 +78,10 @@ describe('AdminComponent', () => {
     sessionStub = {
       cargo: cargoSessao.asReadonly(),
       email: signal<string | null>(null).asReadonly(),
-      carregar: () => of(null)
+      servicos: servicosSessao.asReadonly(),
+      carregando: signal(false).asReadonly(),
+      status: signal<'pronta'>('pronta').asReadonly(),
+      carregar: jasmine.createSpy('carregar').and.returnValue(of(null))
     };
 
     await TestBed.configureTestingModule({
@@ -82,9 +94,9 @@ describe('AdminComponent', () => {
       ]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(AdminComponent);
+    servicosSessao.set([]);
+    fixture = criarNaAbaProdutos();
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   afterEach(() => {
@@ -128,8 +140,7 @@ describe('AdminComponent', () => {
 
     // Act — repeat for USER role
     cargoSessao.set('USER');
-    const userFixture = TestBed.createComponent(AdminComponent);
-    userFixture.detectChanges();
+    const userFixture = criarNaAbaProdutos();
     flushInitialAdminRequests(true);
     userFixture.detectChanges();
     expect(userFixture.nativeElement.querySelector('app-quick-curation-panel')).toBeTruthy();
@@ -146,6 +157,7 @@ describe('AdminComponent', () => {
 
     // Act
     sellerFixture.detectChanges();
+    expect(sellerFixture.componentInstance.pageTitle()).toBe('Serviços');
     flushInitialAdminRequests(false);
     sellerFixture.detectChanges();
 
@@ -320,5 +332,42 @@ describe('AdminComponent', () => {
     const req = httpMock.expectOne((r) => r.url === `${environment.apiUrl}/products`);
     req.flush({ content: [], totalPages: 2, totalElements: 12, size: 10, number: 1, first: false, last: true, empty: true });
     expect(component.isTableLoading()).toBeFalse();
+  });
+
+  describe('aba "Serviços" (hub, P-503)', () => {
+    it('é a aba inicial e renderiza os cards de servicos[] da sessão', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      servicosSessao.set(['CATALOGO', 'PRODUTOS']);
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      const hub: HTMLElement = f.nativeElement.querySelector('app-hub-servicos');
+      expect(hub).toBeTruthy();
+      expect(hub.querySelector('[data-servico="CATALOGO"]')).toBeTruthy();
+      expect(f.nativeElement.querySelector('app-dynamic-table')).toBeNull();
+    });
+
+    it('card interno seleciona a aba existente correspondente', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      servicosSessao.set(['PRODUTOS']);
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      (f.nativeElement.querySelector('button[data-servico="PRODUTOS"]') as HTMLButtonElement).click();
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+    });
+
+    it('SELLER pode ficar no hub e continua impedido de abrir CRUDs', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      cargoSessao.set('SELLER');
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      f.componentInstance.onTabChange('Produtos');
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      f.componentInstance.onTabChange('Rotas');
+      expect(f.componentInstance.pageTitle()).toBe('Rotas');
+    });
   });
 });

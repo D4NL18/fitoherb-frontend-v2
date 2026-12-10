@@ -1,0 +1,110 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { HubServicosComponent } from './hub-servicos.component';
+import { montarCardsDoHub } from './hub-servicos.model';
+import { ServicoId } from '../../../../types/auth/SessaoRes.interface';
+import { environment } from '../../../../../environments/environment';
+
+/** Matriz do contrato auth-hub, seção 4 (o que /auth/me devolve por cargo). */
+const SERVICOS_POR_CARGO: Record<'ADMIN' | 'USER' | 'SELLER', ServicoId[]> = {
+  ADMIN: [
+    'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ROTAS', 'ALTERAR_SENHA',
+    'DASHBOARD', 'CATALOGO', 'CATALOGO_ADMIN', 'VENDEDOR'
+  ],
+  USER: ['PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA', 'CATALOGO'],
+  SELLER: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'VENDEDOR']
+};
+
+describe('montarCardsDoHub', () => {
+  const ids = (s: ServicoId[]) => montarCardsDoHub(s, environment.servicosExternos).map((c) => c.id);
+
+  it('ADMIN vê todos os cards (externos primeiro), sem card para CATALOGO_ADMIN', () => {
+    expect(ids(SERVICOS_POR_CARGO.ADMIN)).toEqual([
+      'DASHBOARD', 'CATALOGO', 'VENDEDOR',
+      'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ROTAS', 'ALTERAR_SENHA'
+    ]);
+  });
+
+  it('USER vê Catálogo e os CRUDs, sem Dashboard, Vendedor, Usuários e Rotas', () => {
+    expect(ids(SERVICOS_POR_CARGO.USER)).toEqual([
+      'CATALOGO', 'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA'
+    ]);
+  });
+
+  it('SELLER vê Catálogo, Área do Vendedor, Rotas e Alterar Senha', () => {
+    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'VENDEDOR', 'ROTAS', 'ALTERAR_SENHA']);
+  });
+
+  it('usa as URLs do environment nos cards externos', () => {
+    const cards = montarCardsDoHub(['DASHBOARD'], environment.servicosExternos);
+    expect(cards[0]).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.DASHBOARD }));
+  });
+});
+
+describe('HubServicosComponent', () => {
+  let fixture: ComponentFixture<HubServicosComponent>;
+  let el: HTMLElement;
+
+  const montar = (servicos: ServicoId[], opcoes: { carregando?: boolean; erro?: boolean } = {}) => {
+    fixture = TestBed.createComponent(HubServicosComponent);
+    fixture.componentRef.setInput('servicos', servicos);
+    fixture.componentRef.setInput('carregando', opcoes.carregando ?? false);
+    fixture.componentRef.setInput('erro', opcoes.erro ?? false);
+    fixture.detectChanges();
+    el = fixture.nativeElement;
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HubServicosComponent] }).compileComponents();
+  });
+
+  for (const cargo of ['ADMIN', 'USER', 'SELLER'] as const) {
+    it(`${cargo} vê exatamente os cards do seu cargo`, () => {
+      montar(SERVICOS_POR_CARGO[cargo]);
+      const renderizados = Array.from(el.querySelectorAll('[data-servico]')).map((n) => n.getAttribute('data-servico'));
+      expect(renderizados).toEqual(
+        montarCardsDoHub(SERVICOS_POR_CARGO[cargo], environment.servicosExternos).map((c) => c.id)
+      );
+    });
+  }
+
+  it('card externo abre em nova aba com rel="noopener noreferrer"', () => {
+    montar(['DASHBOARD']);
+    const link = el.querySelector('a[data-servico="DASHBOARD"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe(environment.servicosExternos.DASHBOARD);
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener noreferrer');
+    expect(link.getAttribute('aria-label')).toContain('nova aba');
+  });
+
+  it('card interno é botão de teclado e emite a aba correspondente', () => {
+    montar(['ROTAS']);
+    const emitido = jasmine.createSpy('abrirAba');
+    fixture.componentInstance.abrirAba.subscribe(emitido);
+    const botao = el.querySelector('button[data-servico="ROTAS"]') as HTMLButtonElement;
+    expect(botao.type).toBe('button');
+    botao.click();
+    expect(emitido).toHaveBeenCalledWith('Rotas');
+  });
+
+  it('mostra skeleton enquanto carrega, sem cards', () => {
+    montar([], { carregando: true });
+    expect(el.querySelector('[aria-busy="true"]')).toBeTruthy();
+    expect(el.querySelectorAll('.hub-card--skeleton').length).toBeGreaterThan(0);
+    expect(el.querySelector('[data-servico]')).toBeNull();
+  });
+
+  it('mostra estado vazio com ação quando não há serviços', () => {
+    montar([]);
+    expect(el.textContent).toContain('Nenhum serviço liberado');
+    const emitido = jasmine.createSpy('tentarNovamente');
+    fixture.componentInstance.tentarNovamente.subscribe(emitido);
+    (el.querySelector('.hub-estado button') as HTMLButtonElement).click();
+    expect(emitido).toHaveBeenCalled();
+  });
+
+  it('mostra erro com "Tentar novamente"', () => {
+    montar([], { erro: true });
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível carregar');
+  });
+});

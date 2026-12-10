@@ -3,6 +3,12 @@ export const environment = {
   apiUrl: 'https://api.fitoherb.com.br',
   imagesBaseUrl: 'https://fitoherb-backend-nkrtrtj5hq-uc.a.run.app',
   aiUrl: 'https://ai.fitoherb.com.br/api/v1',
+  // P-503: URLs dos serviços externos abertos pelos cards do hub.
+  servicosExternos: {
+    DASHBOARD: 'https://dashboard.fitoherb.com.br',
+    CATALOGO: 'https://catalogo.fitoherb.com.br',
+    VENDEDOR: 'https://vendedor.fitoherb.com.br'
+  },
   contactRecipient: 'comercial@fitoherb.com.br'
 };
 

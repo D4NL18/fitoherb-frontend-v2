@@ -1,0 +1,78 @@
+@if (carregando()) {
+  <div class="hub-grid" aria-busy="true" aria-label="Carregando seus serviços">
+    @for (s of skeletons; track s) {
+      <div class="hub-card hub-card--skeleton" aria-hidden="true">
+        <span class="skeleton-shimmer skeleton-icone"></span>
+        <span class="skeleton-shimmer skeleton-titulo"></span>
+        <span class="skeleton-shimmer skeleton-texto"></span>
+      </div>
+    }
+  </div>
+} @else if (erro()) {
+  <div class="hub-estado" role="alert">
+    <i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i>
+    <h2>Não foi possível carregar seus serviços</h2>
+    <p>Verifique sua conexão e tente de novo.</p>
+    <button type="button" class="hub-acao" (click)="tentarNovamente.emit()">Tentar novamente</button>
+  </div>
+} @else if (cards().length === 0) {
+  <div class="hub-estado">
+    <i class="fa-solid fa-door-closed" aria-hidden="true"></i>
+    <h2>Nenhum serviço liberado para o seu cargo</h2>
+    <p>Se você acabou de receber um acesso, recarregue a lista. Persistindo, fale com um administrador.</p>
+    <button type="button" class="hub-acao" (click)="tentarNovamente.emit()">Recarregar serviços</button>
+  </div>
+} @else {
+  @if (externos().length > 0) {
+    <section class="hub-secao" aria-labelledby="hub-sistemas">
+      <h2 id="hub-sistemas">Sistemas</h2>
+      <ul class="hub-grid">
+        @for (card of externos(); track card.id) {
+          @if (card.tipo === 'externo') {
+            <li>
+              <a
+                class="hub-card"
+                [attr.data-servico]="card.id"
+                [href]="card.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.aria-label]="card.titulo + ' (abre em nova aba)'"
+              >
+                <span class="hub-card__icone" aria-hidden="true"><i [class]="card.icone"></i></span>
+                <span class="hub-card__titulo">
+                  {{ card.titulo }}
+                  <i class="fa-solid fa-arrow-up-right-from-square hub-card__externo" aria-hidden="true"></i>
+                </span>
+                <span class="hub-card__descricao">{{ card.descricao }}</span>
+              </a>
+            </li>
+          }
+        }
+      </ul>
+    </section>
+  }
+
+  @if (internos().length > 0) {
+    <section class="hub-secao" aria-labelledby="hub-atalhos">
+      <h2 id="hub-atalhos">Atalhos do painel</h2>
+      <ul class="hub-grid">
+        @for (card of internos(); track card.id) {
+          @if (card.tipo === 'interno') {
+            <li>
+              <button
+                type="button"
+                class="hub-card"
+                [attr.data-servico]="card.id"
+                (click)="abrirAba.emit(card.aba)"
+              >
+                <span class="hub-card__icone" aria-hidden="true"><i [class]="card.icone"></i></span>
+                <span class="hub-card__titulo">{{ card.titulo }}</span>
+                <span class="hub-card__descricao">{{ card.descricao }}</span>
+              </button>
+            </li>
+          }
+        }
+      </ul>
+    </section>
+  }
+}
