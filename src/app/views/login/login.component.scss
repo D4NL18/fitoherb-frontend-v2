@@ -83,3 +83,54 @@
     }
   }
 }
+
+
+.session-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+.skeleton-shimmer {
+  display: block;
+  background: linear-gradient(90deg, var(--gray-100) 25%, var(--cream) 50%, var(--gray-100) 75%);
+  background-size: 400px 100%;
+  animation: login-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-field {
+  height: calc(var(--space-8) + var(--space-4));
+}
+
+.skeleton-button {
+  height: calc(var(--space-8) + var(--space-4));
+  border-radius: var(--radius-pill);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes login-shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--gray-100);
+  }
+}

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { AdminComponent } from './admin.component';
 import { signal } from '@angular/core';
@@ -369,5 +369,18 @@ describe('AdminComponent', () => {
       f.componentInstance.onTabChange('Rotas');
       expect(f.componentInstance.pageTitle()).toBe('Rotas');
     });
+  });
+
+  it('exibe o aviso "Seu cargo não tem acesso a ..." vindo do login (P-504)', () => {
+    httpMock = TestBed.inject(HttpTestingController);
+    spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({
+      extras: { state: { aviso: 'Seu cargo não tem acesso a Dashboard de Vendas.' } }
+    } as never);
+    const f = TestBed.createComponent(AdminComponent);
+    f.detectChanges();
+
+    expect(f.componentInstance.isResponseModalOpen()).toBeTrue();
+    expect(f.componentInstance.responseMessage()).toBe('Seu cargo não tem acesso a Dashboard de Vendas.');
+    expect(f.componentInstance.pageTitle()).toBe('Serviços');
   });
 });

@@ -10,5 +10,10 @@ export const environment = {
     CATALOGO: 'https://catalogo.fitoherb.com.br',
     VENDEDOR: 'https://vendedor.fitoherb.com.br'
   },
+  // P-504: a confirmar — hosts de QA dos serviços. Allowlist vazia: ?voltar= é ignorado em QA.
+  retorno: {
+    somenteHttps: true,
+    retornosPermitidos: [] as { servico: 'DASHBOARD' | 'CATALOGO' | 'VENDEDOR'; origem: string }[]
+  },
   contactRecipient: 'comercial@fitoherb.com.br'
 };

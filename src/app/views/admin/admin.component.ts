@@ -9,6 +9,7 @@ import {
   untracked
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -89,6 +90,8 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly session = inject(SessionService);
+  /** P-504: aviso vindo do login quando o cargo não tem acesso ao serviço do `?voltar=`. */
+  private readonly avisoDoLogin = this.lerAvisoDoLogin();
   private readonly bannersService = inject(BannersService);
 
   readonly isRoutesTutorialOpen = signal<boolean>(false);
@@ -252,7 +255,16 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
   }
 
+  private lerAvisoDoLogin(): string | null {
+    const aviso = inject(Router).getCurrentNavigation()?.extras.state?.['aviso'];
+    return typeof aviso === 'string' && aviso.length > 0 ? aviso : null;
+  }
+
   ngOnInit(): void {
+    if (this.avisoDoLogin) {
+      this.showFeedback(403, this.avisoDoLogin);
+    }
+
     // P-500: cargo vem do SessionService (GET /auth/me), já resolvido pelo guard da rota.
     const cargo = this.session.cargo();
     if (cargo) {
