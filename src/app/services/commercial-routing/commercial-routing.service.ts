@@ -11,12 +11,18 @@ export class CommercialRoutingService {
   private readonly http = inject(HttpClient);
   private readonly aiBaseUrl = (environment as any).aiUrl || 'http://localhost:8000/api/v1';
 
+  /**
+   * P-506: as rotas `/routing/*` da IA validam o cookie `fh_access` (AUTH_ENFORCED).
+   * Credenciais explícitas, independentes do interceptor; sem header CSRF (a IA não exige).
+   */
+  private readonly comCredenciais = { withCredentials: true } as const;
+
   optimizeRoute(request: OptimizeRouteRequest): Observable<OptimizeRouteResponse> {
-    return this.http.post<OptimizeRouteResponse>(`${this.aiBaseUrl}/routing/optimize`, request);
+    return this.http.post<OptimizeRouteResponse>(`${this.aiBaseUrl}/routing/optimize`, request, this.comCredenciais);
   }
 
   recalculateRoute(request: OptimizeRouteRequest): Observable<OptimizeRouteResponse> {
-    return this.http.post<OptimizeRouteResponse>(`${this.aiBaseUrl}/routing/recalculate`, request);
+    return this.http.post<OptimizeRouteResponse>(`${this.aiBaseUrl}/routing/recalculate`, request, this.comCredenciais);
   }
 
   searchAddress(query: string, lat?: number, lon?: number): Observable<any[]> {
@@ -34,7 +40,7 @@ export class CommercialRoutingService {
       photonDirect += `&lat=${lat}&lon=${lon}`;
     }
 
-    return this.http.get<any[]>(proxyUrl).pipe(
+    return this.http.get<any[]>(proxyUrl, this.comCredenciais).pipe(
       catchError(() => {
         // Fallback resiliente direto para Photon (com normalização de GeoJSON para formato OSM)
         return this.http.get<any>(photonDirect).pipe(
@@ -89,7 +95,7 @@ export class CommercialRoutingService {
     const proxyUrl = `${this.aiBaseUrl}/routing/reverse-geocode?lat=${lat}&lon=${lon}`;
     const directUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`;
 
-    return this.http.get<any>(proxyUrl).pipe(
+    return this.http.get<any>(proxyUrl, this.comCredenciais).pipe(
       catchError(() => this.http.get<any>(directUrl))
     );
   }
