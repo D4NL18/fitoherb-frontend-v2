@@ -2,7 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth/auth.service';
-import { TokenService } from '../../services/token/token.service';
+import { SessionService } from '../../services/session/session.service';
 import { AuthError } from '../../types/auth/AuthError.interface';
 import { InputComponent } from '../../shared/input/input.component';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -22,13 +22,13 @@ import { ModalResponseComponent } from '../../shared/modal-response/modal-respon
 })
 export class LoginComponent implements OnInit {
   private authService = inject(AuthService);
-  private tokenService = inject(TokenService);
+  private session = inject(SessionService);
   private router = inject(Router);
 
   ngOnInit() {
-    if (this.tokenService.isAuthenticated()) {
-      this.router.navigate(['/admin']);
-    }
+    this.session.carregar().subscribe((sessao) => {
+      if (sessao) this.router.navigate(['/admin']);
+    });
   }
 
   email = '';

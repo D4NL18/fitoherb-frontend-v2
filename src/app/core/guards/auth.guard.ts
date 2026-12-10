@@ -1,15 +1,12 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { TokenService } from '../../services/token/token.service';
+import { map } from 'rxjs';
+import { SessionService } from '../../services/session/session.service';
 
-export const authGuard: CanActivateFn = (route, state) => {
-  const tokenService = inject(TokenService);
+/** P-500: só entra quem tem sessão válida em `GET /auth/me` (cookie HttpOnly). */
+export const authGuard: CanActivateFn = () => {
+  const session = inject(SessionService);
   const router = inject(Router);
 
-  if (tokenService.isAuthenticated()) {
-    return true;
-  }
-
-  router.navigate(['/login']);
-  return false;
+  return session.carregar().pipe(map((sessao) => (sessao ? true : router.createUrlTree(['/login']))));
 };
