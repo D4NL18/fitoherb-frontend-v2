@@ -324,4 +324,69 @@ describe('ModalEntityComponent', () => {
     expect(skus.at(0).value.erpCode).toBe(991045);
     expect(uploadSection?.classList.contains('upload-highlight') || uploadSection?.classList.contains('focus-highlight')).toBeTrue();
   });
+
+  describe('Usuários: cargo SELLER e código do vendedor (P-502)', () => {
+    const preencher = (role: string, codVendedor: string | null = null) => {
+      component.entityForm.patchValue({ name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role, codVendedor });
+    };
+
+    beforeEach(() => setupComponent('Usuários', 'create'));
+
+    it('oferece os três cargos', () => {
+      expect(component.roleOptions).toEqual(jasmine.arrayContaining(['ADMIN', 'USER', 'SELLER']));
+    });
+
+    it('só mostra o campo "Código do vendedor (ERP)" para SELLER', () => {
+      preencher('USER');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#codVendedor')).toBeNull();
+
+      preencher('SELLER');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#codVendedor')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).toContain('Código do vendedor (ERP)');
+    });
+
+    it('exige o código quando o cargo é SELLER', () => {
+      const emitido = jasmine.createSpy('save');
+      component.save.subscribe(emitido);
+      preencher('SELLER', '');
+      component.onSubmit();
+      expect(emitido).not.toHaveBeenCalled();
+      expect(component.entityForm.get('codVendedor')?.hasError('required')).toBeTrue();
+    });
+
+    it('rejeita código com formato inválido', () => {
+      preencher('SELLER', 'abc def;');
+      expect(component.entityForm.get('codVendedor')?.valid).toBeFalse();
+    });
+
+    it('envia codVendedor no payload para SELLER', () => {
+      const emitido = jasmine.createSpy('save');
+      component.save.subscribe(emitido);
+      preencher('SELLER', ' 0042 ');
+      component.onSubmit();
+      expect(emitido).toHaveBeenCalledWith({
+        form: { name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'SELLER', codVendedor: '0042' },
+        image: undefined
+      });
+    });
+
+    it('envia codVendedor nulo para os demais cargos, mesmo se algo foi digitado antes', () => {
+      const emitido = jasmine.createSpy('save');
+      component.save.subscribe(emitido);
+      preencher('SELLER', '0042');
+      preencher('ADMIN');
+      component.onSubmit();
+      expect(emitido.calls.mostRecent().args[0].form).toEqual({
+        name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'ADMIN', codVendedor: null
+      });
+    });
+
+    it('preenche o código na edição de um SELLER', () => {
+      setupComponent('Usuários', 'edit', { name: 'Vend', email: 'v@fitoherb.com.br', role: 'SELLER', codVendedor: '0042' });
+      expect(component.entityForm.get('codVendedor')?.value).toBe('0042');
+      expect(component.entityForm.get('codVendedor')?.valid).toBeTrue();
+    });
+  });
 });

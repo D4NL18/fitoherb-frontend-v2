@@ -52,7 +52,7 @@ describe('AuthService', () => {
   });
 
   it('should call register API', () => {
-    const registerData = { name: 'Test', email: 'test@test.com', role: 'ADMIN' as const };
+    const registerData = { name: 'Test', email: 'test@test.com', role: 'SELLER' as const, codVendedor: '0042' };
 
     service.register(registerData).subscribe();
 

@@ -319,6 +319,17 @@
                   formControlName="role"
                   [options]="roleOptions"
                 />
+                @if (ehSeller) {
+                  <app-input
+                    label="Código do vendedor (ERP)"
+                    id="codVendedor"
+                    formControlName="codVendedor"
+                    [required]="true"
+                    placeholder="Ex.: 0042"
+                    [showError]="(submitAttempted || !!entityForm.get('codVendedor')?.touched) && !!entityForm.get('codVendedor')?.invalid"
+                    errorMsg="Informe o código do vendedor no ERP (letras, números ou hífen, até 20 caracteres)."
+                  />
+                }
               }
               @case ('Banners') {
                 <app-input
