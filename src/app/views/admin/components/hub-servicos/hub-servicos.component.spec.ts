@@ -39,6 +39,16 @@ describe('montarCardsDoHub', () => {
     const cards = montarCardsDoHub(['DASHBOARD'], environment.servicosExternos);
     expect(cards[0]).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.DASHBOARD }));
   });
+
+  it('direciona ADMIN (CATALOGO_ADMIN) para /menu do Catálogo e demais cargos para a raiz', () => {
+    const adminCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.ADMIN, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
+    const sellerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.SELLER, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
+    const userCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.USER, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
+
+    expect(adminCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: `${environment.servicosExternos.CATALOGO}/menu` }));
+    expect(sellerCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
+    expect(userCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
+  });
 });
 
 describe('HubServicosComponent', () => {

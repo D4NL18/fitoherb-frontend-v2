@@ -59,7 +59,10 @@ export function montarCardsDoHub(servicos: readonly ServicoId[], urls: UrlsServi
     titulo: NOMES_SERVICOS_EXTERNOS[e.id],
     descricao: e.descricao,
     icone: e.icone,
-    url: urls[e.id]
+    url:
+      e.id === 'CATALOGO' && permitidos.has('CATALOGO_ADMIN')
+        ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu`
+        : urls[e.id]
   }));
   const internos: CardHub[] = INTERNOS.filter((i) => permitidos.has(i.id)).map((i) => ({
     tipo: 'interno',
