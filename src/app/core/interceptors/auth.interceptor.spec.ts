@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { authInterceptor } from './auth.interceptor';
+import { CHAMADA_PUBLICA, authInterceptor } from './auth.interceptor';
 import { environment } from '../../../environments/environment';
 
 describe('authInterceptor', () => {
@@ -11,7 +11,6 @@ describe('authInterceptor', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
-    document.cookie = 'fitoherb_token=legado; path=/';
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
@@ -23,10 +22,15 @@ describe('authInterceptor', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    httpMock.verify();
-    document.cookie = 'fitoherb_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
-  });
+  afterEach(() => httpMock.verify());
+
+  const semAlteracao = (url: string) => {
+    const req = httpMock.expectOne(url);
+    expect(req.request.withCredentials).toBeFalse();
+    expect(req.request.headers.has('X-Requested-With')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBeFalse();
+    return req;
+  };
 
   it('envia withCredentials e o header CSRF para a API, sem Bearer', () => {
     http.post(`${environment.apiUrl}/products`, {}).subscribe();
@@ -38,23 +42,39 @@ describe('authInterceptor', () => {
     req.flush({});
   });
 
-  it('não envia o header CSRF para terceiros (evita preflight quebrado)', () => {
-    http.get('https://nominatim.openstreetmap.org/search?q=x').subscribe();
-    const req = httpMock.expectOne((r) => r.url.startsWith('https://nominatim.openstreetmap.org'));
-    expect(req.request.headers.has('X-Requested-With')).toBeFalse();
-    expect(req.request.headers.has('Authorization')).toBeFalse();
-    req.flush([]);
-  });
-
-  it('não injeta o header CSRF em chamadas genéricas à IA (chat público inalterado; /routing/* envia por conta própria)', () => {
-    http.post(`${environment.aiUrl}/chat`, {}).subscribe();
-    const req = httpMock.expectOne(`${environment.aiUrl}/chat`);
+  it('envia withCredentials e o header CSRF para a origem exata da IA', () => {
+    http.post(`${environment.aiUrl}/routing/optimize`, {}).subscribe();
+    const req = httpMock.expectOne(`${environment.aiUrl}/routing/optimize`);
     expect(req.request.withCredentials).toBeTrue();
-    expect(req.request.headers.has('X-Requested-With')).toBeFalse();
+    expect(req.request.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
     req.flush({});
   });
 
-  it('em 401 chama POST /auth/refresh e repete a requisição', () => {
+  it('não toca em terceiros (Photon/Nominatim): sem credenciais e sem header', () => {
+    const url = 'https://nominatim.openstreetmap.org/search?q=x';
+    http.get(url).subscribe();
+    semAlteracao(url).flush([]);
+  });
+
+  for (const enganosa of [
+    'https://api.fitoherb.com.br.evil.com/products',
+    'https://ai.fitoherb.com.br.evil.com/api/v1/routing/optimize',
+    'https://api.fitoherb.com.br@evil.com/products',
+    'https://api.fitoherb.com.br:8443/products'
+  ]) {
+    it(`compara a origem exata, não o prefixo: ${enganosa}`, () => {
+      http.post(enganosa, {}).subscribe();
+      semAlteracao(enganosa).flush({});
+    });
+  }
+
+  it('chamada marcada como pública (chat) segue sem credenciais, mesmo na origem da IA', () => {
+    const url = `${environment.aiUrl}/chat/messages`;
+    http.post(url, {}, { context: new HttpContext().set(CHAMADA_PUBLICA, true) }).subscribe();
+    semAlteracao(url).flush({});
+  });
+
+  it('em 401 da API chama POST /auth/refresh e repete a requisição', () => {
     let resposta: unknown;
     http.get(`${environment.apiUrl}/users`).subscribe((r) => (resposta = r));
 
@@ -66,5 +86,17 @@ describe('authInterceptor', () => {
 
     httpMock.expectOne(`${environment.apiUrl}/users`).flush({ ok: true });
     expect(resposta).toEqual({ ok: true });
+  });
+
+  it('401 de terceiro ou de chamada pública não dispara refresh', () => {
+    const terceiro = 'https://photon.komoot.io/api/?q=x';
+    http.get(terceiro).subscribe({ error: () => undefined });
+    httpMock.expectOne(terceiro).flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    const chat = `${environment.aiUrl}/chat/messages`;
+    http.post(chat, {}, { context: new HttpContext().set(CHAMADA_PUBLICA, true) }).subscribe({ error: () => undefined });
+    httpMock.expectOne(chat).flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone(`${environment.apiUrl}/auth/refresh`);
   });
 });

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
@@ -9,26 +9,48 @@ let isRefreshing = false;
 const refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
 /**
- * Só o backend-v2 exige o header CSRF (contrato auth-hub, seção 5). A IA e terceiros
- * não recebem o header, para não quebrar o CORS/preflight deles.
+ * Marca chamadas públicas a uma origem própria (ex.: chat do site na IA): seguem sem
+ * credenciais, sem header CSRF e sem refresh em 401.
  */
-function ehApiBackend(url: string): boolean {
-  return url.startsWith(environment.apiUrl);
+export const CHAMADA_PUBLICA = new HttpContextToken<boolean>(() => false);
+
+function origemDe(url: string): string | null {
+  try {
+    const base = typeof location !== 'undefined' ? location.href : undefined;
+    return new URL(url, base).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Origens exatas (esquema + host + porta) que recebem sessão: backend-v2 e IA. */
+const ORIGENS_COM_SESSAO = new Set(
+  [environment.apiUrl, environment.aiUrl].map(origemDe).filter((o): o is string => !!o)
+);
+
+function ehOrigemComSessao(url: string): boolean {
+  const origem = origemDe(url);
+  return origem !== null && ORIGENS_COM_SESSAO.has(origem);
 }
 
 /**
- * P-500: a sessão vive em cookies HttpOnly. O interceptor só envia credenciais
- * (`withCredentials`) e, só para o backend-v2, o header `X-Requested-With`; nunca
- * adiciona `Authorization: Bearer`. Em 401, tenta `POST /auth/refresh` uma vez.
+ * P-500 / P-506: a sessão vive em cookies HttpOnly. Só para a origem exata da API ou
+ * da IA (comparando `URL.origin`, nunca prefixo) o interceptor envia `withCredentials`
+ * e `X-Requested-With`, e trata 401 com um único `POST /auth/refresh`. Terceiros e
+ * chamadas marcadas com `CHAMADA_PUBLICA` passam sem alteração. Nunca envia Bearer.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.context.get(CHAMADA_PUBLICA) || !ehOrigemComSessao(req.url)) {
+    return next(req);
+  }
+
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  let authReq: HttpRequest<unknown> = req.clone({ withCredentials: true });
-  if (ehApiBackend(req.url)) {
-    authReq = authReq.clone({ setHeaders: { 'X-Requested-With': 'XMLHttpRequest' } });
-  }
+  const authReq = req.clone({
+    withCredentials: true,
+    setHeaders: { 'X-Requested-With': 'XMLHttpRequest' }
+  });
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
