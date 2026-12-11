@@ -1,10 +1,10 @@
 import { Cargo } from './SessaoRes.interface';
 
 /**
- * Formato aceito para o código do vendedor no ERP (P-502).
- * Alinhar com a regex do backend-v2 (`RegisterReq`/`UserReq`) se ela divergir.
+ * Formato do código do vendedor no ERP (P-502): idêntico a
+ * `ValidationConstants.COD_VENDEDOR_REGEX` do backend-v2.
  */
-export const COD_VENDEDOR_REGEX = /^\s*[A-Za-z0-9-]{1,20}\s*$/;
+export const COD_VENDEDOR_REGEX = /^[A-Za-z0-9]{1,20}$/;
 
 export interface RegisterReq {
   email: string;

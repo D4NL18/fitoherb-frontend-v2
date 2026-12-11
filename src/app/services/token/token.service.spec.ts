@@ -17,6 +17,12 @@ describe('TokenService', () => {
     expect(api['getUserRole']).toBeUndefined();
   });
 
+  it('lista todos os cookies antigos do contrato, inclusive fitoherb_jwt (F-05)', () => {
+    expect([...COOKIES_LEGADOS]).toEqual(
+      jasmine.arrayContaining(['fitoherb_jwt', 'fitoherb_token', 'fitoherb_user_email', 'fitoherb_user_role'])
+    );
+  });
+
   it('remove os cookies legados gravados por versões antigas', () => {
     document.cookie = 'fitoherb_token=abc; path=/';
     document.cookie = 'fitoherb_user_role=ADMIN; path=/';

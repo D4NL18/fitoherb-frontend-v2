@@ -327,7 +327,7 @@
                     [required]="true"
                     placeholder="Ex.: 0042"
                     [showError]="(submitAttempted || !!entityForm.get('codVendedor')?.touched) && !!entityForm.get('codVendedor')?.invalid"
-                    errorMsg="Informe o código do vendedor no ERP (letras, números ou hífen, até 20 caracteres)."
+                    errorMsg="Informe o código do vendedor no ERP (só letras e números, até 20 caracteres)."
                   />
                 }
               }

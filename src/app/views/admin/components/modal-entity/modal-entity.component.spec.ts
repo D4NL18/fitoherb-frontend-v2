@@ -356,15 +356,24 @@ describe('ModalEntityComponent', () => {
       expect(component.entityForm.get('codVendedor')?.hasError('required')).toBeTrue();
     });
 
-    it('rejeita código com formato inválido', () => {
-      preencher('SELLER', 'abc def;');
-      expect(component.entityForm.get('codVendedor')?.valid).toBeFalse();
+    it('aceita só letras e números, até 20 caracteres (igual ao backend)', () => {
+      const valido = (v: string) => {
+        preencher('SELLER', v);
+        return component.entityForm.get('codVendedor')!.valid;
+      };
+      expect(valido('0042')).toBeTrue();
+      expect(valido('AB12cd')).toBeTrue();
+      expect(valido('A'.repeat(20))).toBeTrue();
+      expect(valido('A'.repeat(21))).toBeFalse();
+      expect(valido('AB-12')).toBeFalse();
+      expect(valido(' 0042 ')).toBeFalse();
+      expect(valido('abc def;')).toBeFalse();
     });
 
     it('envia codVendedor no payload para SELLER', () => {
       const emitido = jasmine.createSpy('save');
       component.save.subscribe(emitido);
-      preencher('SELLER', ' 0042 ');
+      preencher('SELLER', '0042');
       component.onSubmit();
       expect(emitido).toHaveBeenCalledWith({
         form: { name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'SELLER', codVendedor: '0042' },
