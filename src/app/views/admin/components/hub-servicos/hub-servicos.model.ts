@@ -42,14 +42,13 @@ const INTERNOS: { id: ServicoId; aba: AdminTab; descricao: string; icone: string
   { id: 'FORNECEDORES', aba: 'Fornecedores', descricao: 'Marcas e fornecedores parceiros.', icone: 'fa-solid fa-truck-fast' },
   { id: 'BANNERS', aba: 'Banners', descricao: 'Banners da página inicial.', icone: 'fa-solid fa-image' },
   { id: 'USUARIOS', aba: 'Usuários', descricao: 'Contas e cargos de acesso.', icone: 'fa-solid fa-users' },
-  { id: 'ROTAS', aba: 'Rotas', descricao: 'Roteirização comercial de visitas.', icone: 'fa-solid fa-route' },
   { id: 'ALTERAR_SENHA', aba: 'Alterar Senha', descricao: 'Atualize sua senha de acesso.', icone: 'fa-solid fa-lock' }
 ];
 
 /**
  * P-503: monta os cards do hub a partir de `servicos[]` de `GET /auth/me`.
  * Externos primeiro (nova aba), depois os atalhos das abas internas. IDs sem card
- * (ex.: CATALOGO_ADMIN, que é permissão dentro do catálogo) são ignorados.
+ * (ex.: CATALOGO_ADMIN, que é permissão dentro do catálogo, e ROTAS, migrado para a Área do Vendedor) são ignorados.
  */
 export function montarCardsDoHub(servicos: readonly ServicoId[], urls: UrlsServicosExternos): CardHub[] {
   const permitidos = new Set(servicos);

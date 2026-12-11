@@ -5,7 +5,7 @@ import { AuthService } from '../../../../services/auth/auth.service';
 import { SessionService } from '../../../../services/session/session.service';
 import { Cargo } from '../../../../types/auth/SessaoRes.interface';
 
-export type AdminTab = 'Serviços' | 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Rotas' | 'Alterar Senha';
+export type AdminTab = 'Serviços' | 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Alterar Senha';
 
 @Component({
   selector: 'app-admin-nav',
@@ -35,7 +35,6 @@ export class AdminNavComponent {
     { label: 'Fornecedores', icon: 'fa-solid fa-truck-fast' },
     { label: 'Banners', icon: 'fa-solid fa-image' },
     { label: 'Usuários', icon: 'fa-solid fa-users' },
-    { label: 'Rotas', icon: 'fa-solid fa-route' },
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
@@ -50,12 +49,11 @@ export class AdminNavComponent {
 
   private readonly sellerTabs: { label: AdminTab, icon: string }[] = [
     { label: 'Serviços', icon: 'fa-solid fa-grip' },
-    { label: 'Rotas', icon: 'fa-solid fa-route' },
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
   // Regras P-100, P-107 e P-503 (aba "Serviços" sempre primeira):
-  // - Vendedor (SELLER): Rotas e Alterar Senha
+  // - Vendedor (SELLER): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
   // - Usuário (USER): Acesso aos CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {

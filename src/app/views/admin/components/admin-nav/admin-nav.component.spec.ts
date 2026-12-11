@@ -37,20 +37,20 @@ describe('AdminNavComponent', () => {
 
   it('usa o cargo do SessionService quando o pai não informa (mesmas abas de hoje)', () => {
     cargoSessao.set('SELLER');
-    expect(rotulos()).toEqual(['Serviços', 'Rotas', 'Alterar Senha']);
+    expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
 
     cargoSessao.set('USER');
     expect(rotulos()).toEqual(['Serviços', 'Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Alterar Senha']);
 
     cargoSessao.set('ADMIN');
     expect(rotulos()).toEqual([
-      'Serviços', 'Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Usuários', 'Rotas', 'Alterar Senha'
+      'Serviços', 'Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Usuários', 'Alterar Senha'
     ]);
   });
 
   it('prioriza o cargo informado pelo AdminComponent', () => {
     cargoSessao.set('ADMIN');
     fixture.componentRef.setInput('userRole', 'SELLER');
-    expect(rotulos()).toEqual(['Serviços', 'Rotas', 'Alterar Senha']);
+    expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
   });
 });

@@ -366,8 +366,8 @@ describe('AdminComponent', () => {
 
       f.componentInstance.onTabChange('Produtos');
       expect(f.componentInstance.pageTitle()).toBe('Serviços');
-      f.componentInstance.onTabChange('Rotas');
-      expect(f.componentInstance.pageTitle()).toBe('Rotas');
+      f.componentInstance.onTabChange('Alterar Senha');
+      expect(f.componentInstance.pageTitle()).toBe('Alterar Senha');
     });
   });
 

@@ -18,10 +18,10 @@ const SERVICOS_POR_CARGO: Record<'ADMIN' | 'USER' | 'SELLER', ServicoId[]> = {
 describe('montarCardsDoHub', () => {
   const ids = (s: ServicoId[]) => montarCardsDoHub(s, environment.servicosExternos).map((c) => c.id);
 
-  it('ADMIN vê todos os cards (externos primeiro), sem card para CATALOGO_ADMIN', () => {
+  it('ADMIN vê todos os cards (externos primeiro), ignorando CATALOGO_ADMIN e ROTAS', () => {
     expect(ids(SERVICOS_POR_CARGO.ADMIN)).toEqual([
       'DASHBOARD', 'CATALOGO', 'VENDEDOR',
-      'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ROTAS', 'ALTERAR_SENHA'
+      'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ALTERAR_SENHA'
     ]);
   });
 
@@ -31,8 +31,8 @@ describe('montarCardsDoHub', () => {
     ]);
   });
 
-  it('SELLER vê Catálogo, Área do Vendedor, Rotas e Alterar Senha', () => {
-    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'VENDEDOR', 'ROTAS', 'ALTERAR_SENHA']);
+  it('SELLER vê Catálogo, Área do Vendedor e Alterar Senha (ignorando ROTAS)', () => {
+    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'VENDEDOR', 'ALTERAR_SENHA']);
   });
 
   it('usa as URLs do environment nos cards externos', () => {
@@ -88,13 +88,13 @@ describe('HubServicosComponent', () => {
   });
 
   it('card interno é botão de teclado e emite a aba correspondente', () => {
-    montar(['ROTAS']);
+    montar(['PRODUTOS']);
     const emitido = jasmine.createSpy('abrirAba');
     fixture.componentInstance.abrirAba.subscribe(emitido);
-    const botao = el.querySelector('button[data-servico="ROTAS"]') as HTMLButtonElement;
+    const botao = el.querySelector('button[data-servico="PRODUTOS"]') as HTMLButtonElement;
     expect(botao.type).toBe('button');
     botao.click();
-    expect(emitido).toHaveBeenCalledWith('Rotas');
+    expect(emitido).toHaveBeenCalledWith('Produtos');
   });
 
   it('mostra skeleton enquanto carrega, sem cards', () => {

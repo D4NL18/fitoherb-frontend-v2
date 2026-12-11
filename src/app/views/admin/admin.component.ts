@@ -22,7 +22,6 @@ import {
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { AdminNavComponent, AdminTab } from './components/admin-nav/admin-nav.component';
-import { SellerRoutesComponent } from './components/seller-routes/seller-routes.component';
 import { HubServicosComponent } from './components/hub-servicos/hub-servicos.component';
 import { InputComponent } from '../../shared/input/input.component';
 import { SelectComponent } from '../../shared/select/select.component';
@@ -47,7 +46,6 @@ import { SessionService } from '../../services/session/session.service';
 import { Cargo } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 import { BannersService } from '../../services/banners/banners.service';
-import { RoutesTutorialModalComponent } from './components/routes-tutorial-modal/routes-tutorial-modal.component';
 import { CurationPendingItem } from '../../types/erp/erp.interface';
 import { ErpMappingStatus } from '../../types/products/ProductSku.interface';
 
@@ -63,7 +61,6 @@ const CURATION_FILTER_OPTIONS = [
   standalone: true,
   imports: [
     AdminNavComponent,
-    SellerRoutesComponent,
     HubServicosComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -75,8 +72,7 @@ const CURATION_FILTER_OPTIONS = [
     ModalEntityComponent,
     ModalConfirmComponent,
     ModalResponseComponent,
-    ToastComponent,
-    RoutesTutorialModalComponent
+    ToastComponent
   ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss'
@@ -93,8 +89,6 @@ export class AdminComponent implements OnInit, OnDestroy {
   /** P-504: aviso vindo do login quando o cargo não tem acesso ao serviço do `?voltar=`. */
   private readonly avisoDoLogin = this.lerAvisoDoLogin();
   private readonly bannersService = inject(BannersService);
-
-  readonly isRoutesTutorialOpen = signal<boolean>(false);
 
   /** P-503: a aba "Serviços" (hub) é a tela inicial após o login, para todos os cargos. */
   pageTitle = signal<AdminTab>('Serviços');
@@ -164,7 +158,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   totalElements = computed(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return 0;
+    if (this.isTabSemTabela()) return 0;
 
     const sourceMap: Record<string, any> = {
       'Produtos': this.productsService.adminProducts(),
@@ -237,8 +231,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       const anyModal =
         this.isEntityModalOpen() ||
         this.isConfirmModalOpen() ||
-        this.isResponseModalOpen() ||
-        this.isRoutesTutorialOpen();
+        this.isResponseModalOpen();
       if (typeof document !== 'undefined') {
         if (anyModal) {
           document.body.classList.add('modal-open-lock');
@@ -346,12 +339,11 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (
       this.currentUserRole() === 'SELLER' &&
       tab !== 'Serviços' &&
-      tab !== 'Rotas' &&
       tab !== 'Alterar Senha'
     ) {
       return;
     }
-    if (this.currentUserRole() === 'USER' && (tab === 'Usuários' || tab === 'Rotas')) {
+    if (this.currentUserRole() === 'USER' && tab === 'Usuários') {
       return;
     }
     this.pageTitle.set(tab);
@@ -361,16 +353,12 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (
       this.currentUserRole() === 'SELLER' &&
       this.pageTitle() !== 'Serviços' &&
-      this.pageTitle() !== 'Rotas' &&
       this.pageTitle() !== 'Alterar Senha'
     ) {
-      this.pageTitle.set('Rotas');
+      this.pageTitle.set('Serviços');
       return;
     }
-    if (
-      this.currentUserRole() === 'USER' &&
-      (this.pageTitle() === 'Usuários' || this.pageTitle() === 'Rotas')
-    ) {
+    if (this.currentUserRole() === 'USER' && this.pageTitle() === 'Usuários') {
       this.pageTitle.set('Produtos');
       return;
     }
@@ -436,10 +424,10 @@ export class AdminComponent implements OnInit, OnDestroy {
     actions[this.pageTitle()]?.();
   }
 
-  /** Abas sem tabela de CRUD: Serviços (hub), Rotas e Alterar Senha. */
+  /** Abas sem tabela de CRUD: Serviços (hub) e Alterar Senha. */
   isTabSemTabela(): boolean {
     const aba = this.pageTitle();
-    return aba === 'Serviços' || aba === 'Alterar Senha' || aba === 'Rotas';
+    return aba === 'Serviços' || aba === 'Alterar Senha';
   }
 
   onPageChange(page: number): void {
@@ -504,7 +492,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   columns = computed<TableColumn[]>(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return [];
+    if (this.isTabSemTabela()) return [];
 
     const cols: Record<string, TableColumn[]> = {
       'Usuários': [
@@ -566,7 +554,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   tableData = computed(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return [];
+    if (this.isTabSemTabela()) return [];
 
     const sourceMap: Record<string, any> = {
       'Produtos': this.productsService.adminProducts(),
