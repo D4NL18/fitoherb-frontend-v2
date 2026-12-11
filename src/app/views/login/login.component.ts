@@ -5,6 +5,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { SessionService } from '../../services/session/session.service';
 import { NavegadorExterno } from '../../core/navegacao/navegador-externo.service';
 import { validarRetorno } from '../../core/auth/validar-retorno';
+import { detectarLoopDeRetorno } from '../../core/auth/anti-loop-retorno';
 import { NOMES_SERVICOS_EXTERNOS } from '../admin/components/hub-servicos/hub-servicos.model';
 import { SessaoRes } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
@@ -56,14 +57,28 @@ export class LoginComponent implements OnInit {
   private seguirAposLogin(sessao: SessaoRes | null): void {
     const destino = this.voltar ? validarRetorno(this.voltar, environment.retorno) : null;
     if (destino && sessao) {
-      if (sessao.servicos.includes(destino.servico)) {
-        this.navegador.irPara(destino.url);
+      const nomeServico = NOMES_SERVICOS_EXTERNOS[destino.servico];
+      if (!sessao.servicos.includes(destino.servico)) {
+        this.irParaPainel(`Seu cargo não tem acesso a ${nomeServico}.`);
         return;
       }
-      this.irParaPainel(`Seu cargo não tem acesso a ${NOMES_SERVICOS_EXTERNOS[destino.servico]}.`);
+      // F-03: o serviço devolveu para o login de novo em menos de 30 s → não insiste.
+      if (detectarLoopDeRetorno(this.armazenamentoDaSessao(), destino.url, Date.now())) {
+        this.irParaPainel(`Não foi possível abrir ${nomeServico}. Tente novamente.`);
+        return;
+      }
+      this.navegador.irPara(destino.url);
       return;
     }
     this.irParaPainel();
+  }
+
+  private armazenamentoDaSessao(): Storage | null {
+    try {
+      return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+    } catch {
+      return null;
+    }
   }
 
   private irParaPainel(aviso?: string): void {

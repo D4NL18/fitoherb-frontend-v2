@@ -11,6 +11,7 @@ import { NavegadorExterno } from '../../core/navegacao/navegador-externo.service
 import { AuthError } from '../../types/auth/AuthError.interface';
 import { SessaoRes, ServicoId } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
+import { CHAVE_RETORNO_RECENTE } from '../../core/auth/anti-loop-retorno';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -106,6 +107,29 @@ describe('LoginComponent', () => {
 
   describe('com ?voltar= (P-504)', () => {
     const destino = `${origem.origem}/financeiro?mes=2026-11`;
+
+    beforeEach(() => sessionStorage.removeItem(CHAVE_RETORNO_RECENTE));
+    afterEach(() => sessionStorage.removeItem(CHAVE_RETORNO_RECENTE));
+
+    it('anti-loop (F-03): o mesmo voltar em menos de 30 s vai ao hub com aviso em vez de redirecionar', async () => {
+      sessionStorage.setItem(CHAVE_RETORNO_RECENTE, JSON.stringify({ voltar: destino, ts: Date.now() - 5_000 }));
+      await montar(destino, sessao([origem.servico]));
+
+      expect(navegadorSpy.irPara).not.toHaveBeenCalled();
+      const [comandos, extras] = routerSpy.navigate.calls.mostRecent().args;
+      expect(comandos).toEqual(['/admin']);
+      expect(extras?.state?.['aviso']).toMatch(/^Não foi possível abrir .+\. Tente novamente\.$/);
+    });
+
+    it('anti-loop (F-03): registro antigo (> 30 s) não impede o redirect e é renovado', async () => {
+      sessionStorage.setItem(CHAVE_RETORNO_RECENTE, JSON.stringify({ voltar: destino, ts: Date.now() - 31_000 }));
+      await montar(destino, sessao([origem.servico]));
+
+      expect(navegadorSpy.irPara).toHaveBeenCalledWith(destino);
+      const registro = JSON.parse(sessionStorage.getItem(CHAVE_RETORNO_RECENTE)!);
+      expect(Object.keys(registro).sort()).toEqual(['ts', 'voltar']);
+      expect(registro.voltar).toBe(destino);
+    });
 
     it('após o login, volta ao serviço na mesma aba quando o cargo tem acesso', async () => {
       await montar(destino);
