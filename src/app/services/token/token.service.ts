@@ -6,6 +6,7 @@ import { Injectable } from '@angular/core';
  * remove estes resquícios no login e no logout.
  */
 export const COOKIES_LEGADOS = [
+  'fitoherb_jwt',
   'fitoherb_token',
   'fitoherb_user_email',
   'fitoherb_user_role',
