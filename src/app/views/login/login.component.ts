@@ -140,9 +140,6 @@ export class LoginComponent implements OnInit {
             this.errorStatus.set(status || 500);
           }
 
-          if (backendError?.errors) {
-            console.log('Campos com erro:', backendError.errors);
-          }
           this.modalResponseOpen.set(true);
         },
       });

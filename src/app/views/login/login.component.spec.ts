@@ -92,6 +92,17 @@ describe('LoginComponent', () => {
       expect(navegadorSpy.irPara).not.toHaveBeenCalled();
     });
 
+    it('não loga no console os erros de campo devolvidos pelo backend (F-04, LGPD)', () => {
+      const log = spyOn(console, 'log');
+      authServiceSpy.login.and.returnValue(
+        throwError(() => ({ status: 400, error: { message: 'x', errors: { email: 'fulano@fitoherb.com.br' } } }))
+      );
+      component.email = 'fulano@fitoherb.com.br';
+      component.password = 'x';
+      component.onSubmit();
+      expect(log).not.toHaveBeenCalled();
+    });
+
     it('should show error on login failure', () => {
       const errorResponse = { status: 401, error: { message: 'Unauthorized' } as AuthError };
       authServiceSpy.login.and.returnValue(throwError(() => errorResponse));
