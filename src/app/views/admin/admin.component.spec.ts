@@ -358,6 +358,17 @@ describe('AdminComponent', () => {
       expect(f.componentInstance.pageTitle()).toBe('Produtos');
     });
 
+    it('USER não tem a aba Serviços e abre direto em Produtos', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      cargoSessao.set('USER');
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+      f.componentInstance.onTabChange('Serviços');
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+    });
+
     it('SELLER pode ficar no hub e continua impedido de abrir CRUDs', () => {
       httpMock = TestBed.inject(HttpTestingController);
       cargoSessao.set('SELLER');

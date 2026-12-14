@@ -284,6 +284,9 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (cargo === 'SELLER') {
       return;
     }
+    if (cargo === 'USER' && this.pageTitle() === 'Serviços') {
+      this.pageTitle.set('Produtos'); // USER não tem a aba Serviços: abre direto nos CRUDs
+    }
     this.categoryService.getAll();
     this.suppliersService.getAll();
     this.bannersService.getActive();
@@ -343,7 +346,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
-    if (this.currentUserRole() === 'USER' && tab === 'Usuários') {
+    if (this.currentUserRole() === 'USER' && (tab === 'Usuários' || tab === 'Serviços')) {
       return;
     }
     this.pageTitle.set(tab);

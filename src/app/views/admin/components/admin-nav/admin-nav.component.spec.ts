@@ -40,7 +40,7 @@ describe('AdminNavComponent', () => {
     expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
 
     cargoSessao.set('USER');
-    expect(rotulos()).toEqual(['Serviços', 'Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Alterar Senha']);
+    expect(rotulos()).toEqual(['Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Alterar Senha']);
 
     cargoSessao.set('ADMIN');
     expect(rotulos()).toEqual([

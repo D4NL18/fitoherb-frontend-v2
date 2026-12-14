@@ -39,7 +39,6 @@ export class AdminNavComponent {
   ];
 
   private readonly userTabs: { label: AdminTab, icon: string }[] = [
-    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Produtos', icon: 'fa-solid fa-box' },
     { label: 'Categorias de Produtos', icon: 'fa-solid fa-tags' },
     { label: 'Fornecedores', icon: 'fa-solid fa-truck-fast' },
@@ -52,9 +51,9 @@ export class AdminNavComponent {
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
-  // Regras P-100, P-107 e P-503 (aba "Serviços" sempre primeira):
+  // Regras P-100, P-107 e P-503 (aba "Serviços" primeira, exceto para USER, que abre direto nos CRUDs):
   // - Vendedor (SELLER): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
-  // - Usuário (USER): Acesso aos CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
+  // - Usuário (USER): sem a aba Serviços; CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {
     const role = this.cargo();
