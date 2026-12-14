@@ -7,6 +7,8 @@ import { ContactComponent } from './views/contact/contact.component';
 import { LoginComponent } from './views/login/login.component';
 import { AdminComponent } from './views/admin/admin.component';
 import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
+import { Cargo } from './types/auth/SessaoRes.interface';
 
 export const routes: Routes = [
   {
@@ -44,6 +46,8 @@ export const routes: Routes = [
     path: 'admin',
     component: AdminComponent,
     title: 'Admin - Fitoherb',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard],
+    // P-505: os três cargos entram no painel; as abas por cargo seguem no admin-nav.
+    data: { cargos: ['ADMIN', 'USER', 'SELLER'] satisfies Cargo[] },
   },
 ];
