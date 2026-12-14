@@ -9,10 +9,10 @@ import { environment } from '../../../../../environments/environment';
 const SERVICOS_POR_CARGO: Record<'ADMIN' | 'USER' | 'SELLER', ServicoId[]> = {
   ADMIN: [
     'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ROTAS', 'ALTERAR_SENHA',
-    'DASHBOARD', 'CATALOGO', 'CATALOGO_ADMIN', 'VENDEDOR'
+    'DASHBOARD', 'CATALOGO', 'CATALOGO_ADMIN', 'LISTA_PRECOS', 'VENDEDOR'
   ],
   USER: ['PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA', 'CATALOGO'],
-  SELLER: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'VENDEDOR']
+  SELLER: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'LISTA_PRECOS', 'VENDEDOR']
 };
 
 describe('montarCardsDoHub', () => {
@@ -20,7 +20,7 @@ describe('montarCardsDoHub', () => {
 
   it('ADMIN vê todos os cards (externos primeiro), ignorando CATALOGO_ADMIN e ROTAS', () => {
     expect(ids(SERVICOS_POR_CARGO.ADMIN)).toEqual([
-      'DASHBOARD', 'CATALOGO', 'VENDEDOR',
+      'DASHBOARD', 'CATALOGO', 'LISTA_PRECOS', 'VENDEDOR',
       'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ALTERAR_SENHA'
     ]);
   });
@@ -32,7 +32,12 @@ describe('montarCardsDoHub', () => {
   });
 
   it('SELLER vê Catálogo, Área do Vendedor e Alterar Senha (ignorando ROTAS)', () => {
-    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'VENDEDOR', 'ALTERAR_SENHA']);
+    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'LISTA_PRECOS', 'VENDEDOR', 'ALTERAR_SENHA']);
+  });
+
+  it('LISTA_PRECOS abre a rota /menu/lista-precos do Cat\u00e1logo', () => {
+    const card = montarCardsDoHub(SERVICOS_POR_CARGO.SELLER, environment.servicosExternos).find((c) => c.id === 'LISTA_PRECOS');
+    expect(card).toEqual(jasmine.objectContaining({ tipo: 'externo', titulo: 'Lista de Pre\u00e7os', url: `${environment.servicosExternos.CATALOGO}/menu/lista-precos` }));
   });
 
   it('usa as URLs do environment nos cards externos', () => {

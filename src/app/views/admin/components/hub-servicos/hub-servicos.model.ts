@@ -30,9 +30,11 @@ export interface CardInterno extends BaseCard {
 
 export type CardHub = CardExterno | CardInterno;
 
-const EXTERNOS: { id: ServicoExternoId; descricao: string; icone: string }[] = [
+/** Cards externos. `LISTA_PRECOS` não tem URL própria: é uma rota do Catálogo (`/menu/lista-precos`). */
+const EXTERNOS: { id: ServicoExternoId | 'LISTA_PRECOS'; descricao: string; icone: string }[] = [
   { id: 'DASHBOARD', descricao: 'Previsões e indicadores de vendas de todos os vendedores.', icone: 'fa-solid fa-chart-line' },
   { id: 'CATALOGO', descricao: 'Edição do mês das promoções para as farmácias.', icone: 'fa-solid fa-book-open' },
+  { id: 'LISTA_PRECOS', descricao: 'Lista de preços do mês com os destaques de alteração.', icone: 'fa-solid fa-file-invoice-dollar' },
   { id: 'VENDEDOR', descricao: 'Suas vendas, clientes e rotas.', icone: 'fa-solid fa-briefcase' }
 ];
 
@@ -55,13 +57,15 @@ export function montarCardsDoHub(servicos: readonly ServicoId[], urls: UrlsServi
   const externos: CardHub[] = EXTERNOS.filter((e) => permitidos.has(e.id)).map((e) => ({
     tipo: 'externo',
     id: e.id,
-    titulo: NOMES_SERVICOS_EXTERNOS[e.id],
+    titulo: e.id === 'LISTA_PRECOS' ? 'Lista de Preços' : NOMES_SERVICOS_EXTERNOS[e.id],
     descricao: e.descricao,
     icone: e.icone,
     url:
-      e.id === 'CATALOGO' && permitidos.has('CATALOGO_ADMIN')
-        ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu`
-        : urls[e.id]
+      e.id === 'LISTA_PRECOS'
+        ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu/lista-precos`
+        : e.id === 'CATALOGO' && permitidos.has('CATALOGO_ADMIN')
+          ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu`
+          : urls[e.id]
   }));
   const internos: CardHub[] = INTERNOS.filter((i) => permitidos.has(i.id)).map((i) => ({
     tipo: 'interno',

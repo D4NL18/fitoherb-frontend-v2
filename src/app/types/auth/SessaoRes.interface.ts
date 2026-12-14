@@ -15,6 +15,7 @@ export type ServicoId =
   | 'DASHBOARD'
   | 'CATALOGO'
   | 'CATALOGO_ADMIN'
+  | 'LISTA_PRECOS'
   | 'VENDEDOR';
 
 export const SERVICO_IDS: readonly ServicoId[] = [
@@ -28,6 +29,7 @@ export const SERVICO_IDS: readonly ServicoId[] = [
   'DASHBOARD',
   'CATALOGO',
   'CATALOGO_ADMIN',
+  'LISTA_PRECOS',
   'VENDEDOR'
 ];
 
