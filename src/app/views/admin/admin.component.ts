@@ -9,6 +9,7 @@ import {
   untracked
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -21,7 +22,7 @@ import {
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { AdminNavComponent, AdminTab } from './components/admin-nav/admin-nav.component';
-import { SellerRoutesComponent } from './components/seller-routes/seller-routes.component';
+import { HubServicosComponent } from './components/hub-servicos/hub-servicos.component';
 import { InputComponent } from '../../shared/input/input.component';
 import { SelectComponent } from '../../shared/select/select.component';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -41,10 +42,10 @@ import { UsersService } from '../../services/users/users.service';
 import { AuthService } from '../../services/auth/auth.service';
 
 import { TableColumn } from './types/TableColumn.interface';
-import { TokenService } from '../../services/token/token.service';
+import { SessionService } from '../../services/session/session.service';
+import { Cargo } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 import { BannersService } from '../../services/banners/banners.service';
-import { RoutesTutorialModalComponent } from './components/routes-tutorial-modal/routes-tutorial-modal.component';
 import { CurationPendingItem } from '../../types/erp/erp.interface';
 import { ErpMappingStatus } from '../../types/products/ProductSku.interface';
 
@@ -60,7 +61,7 @@ const CURATION_FILTER_OPTIONS = [
   standalone: true,
   imports: [
     AdminNavComponent,
-    SellerRoutesComponent,
+    HubServicosComponent,
     CommonModule,
     ReactiveFormsModule,
     InputComponent,
@@ -71,8 +72,7 @@ const CURATION_FILTER_OPTIONS = [
     ModalEntityComponent,
     ModalConfirmComponent,
     ModalResponseComponent,
-    ToastComponent,
-    RoutesTutorialModalComponent
+    ToastComponent
   ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss'
@@ -85,12 +85,17 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly usersService = inject(UsersService);
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
-  private readonly tokenService = inject(TokenService);
+  private readonly session = inject(SessionService);
+  /** P-504: aviso vindo do login quando o cargo não tem acesso ao serviço do `?voltar=`. */
+  private readonly avisoDoLogin = this.lerAvisoDoLogin();
   private readonly bannersService = inject(BannersService);
 
-  readonly isRoutesTutorialOpen = signal<boolean>(false);
+  /** P-503: a aba "Serviços" (hub) é a tela inicial após o login, para todos os cargos. */
+  pageTitle = signal<AdminTab>('Serviços');
 
-  pageTitle = signal<AdminTab>('Produtos');
+  readonly servicosDaSessao = this.session.servicos;
+  readonly sessaoCarregando = this.session.carregando;
+  readonly sessaoComErro = computed(() => this.session.status() === 'erro');
 
   isEntityModalOpen = signal(false);
   isConfirmModalOpen = signal(false);
@@ -99,7 +104,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   modalMode = signal<'create' | 'edit'>('create');
   selectedItem = signal<any>(null);
   focusImageUpload = signal<boolean>(false);
-  currentUserRole = signal<'ADMIN' | 'USER' | 'SELLER' | null>(null);
+  currentUserRole = signal<Cargo | null>(null);
 
   curationPendingItems = signal<CurationPendingItem[]>([]);
   isCurationLoading = signal<boolean>(false);
@@ -153,7 +158,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   totalElements = computed(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return 0;
+    if (this.isTabSemTabela()) return 0;
 
     const sourceMap: Record<string, any> = {
       'Produtos': this.productsService.adminProducts(),
@@ -226,8 +231,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       const anyModal =
         this.isEntityModalOpen() ||
         this.isConfirmModalOpen() ||
-        this.isResponseModalOpen() ||
-        this.isRoutesTutorialOpen();
+        this.isResponseModalOpen();
       if (typeof document !== 'undefined') {
         if (anyModal) {
           document.body.classList.add('modal-open-lock');
@@ -244,41 +248,22 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
   }
 
+  private lerAvisoDoLogin(): string | null {
+    const aviso = inject(Router).getCurrentNavigation()?.extras.state?.['aviso'];
+    return typeof aviso === 'string' && aviso.length > 0 ? aviso : null;
+  }
+
   ngOnInit(): void {
-    const cachedRole = this.tokenService.getUserRole();
-    if (cachedRole) {
-      this.currentUserRole.set(cachedRole);
-      if (cachedRole === 'SELLER') {
-        this.pageTitle.set('Rotas');
-      } else {
-        this.categoryService.getAll();
-        this.suppliersService.getAll();
-        this.bannersService.getActive();
-        this.loadCurationPending();
-      }
+    if (this.avisoDoLogin) {
+      this.showFeedback(403, this.avisoDoLogin);
     }
 
-    const email = this.tokenService.getUserEmail();
-    if (email) {
-      this.usersService.getByEmail(email).subscribe({
-        next: (user) => {
-          this.currentUserRole.set(user.role);
-          if (user.role === 'SELLER') {
-            this.pageTitle.set('Rotas');
-          } else {
-            this.categoryService.getAll();
-            this.suppliersService.getAll();
-            this.bannersService.getActive();
-            this.loadCurationPending();
-          }
-        },
-        error: (err) => console.error('Failed to load user role', err)
-      });
-    } else if (!cachedRole) {
-      this.categoryService.getAll();
-      this.suppliersService.getAll();
-      this.bannersService.getActive();
-      this.loadCurationPending();
+    // P-500: cargo vem do SessionService (GET /auth/me), já resolvido pelo guard da rota.
+    const cargo = this.session.cargo();
+    if (cargo) {
+      this.aplicarCargo(cargo);
+    } else {
+      this.session.carregar().subscribe((sessao) => this.aplicarCargo(sessao?.role ?? null));
     }
 
     this.search.valueChanges
@@ -292,6 +277,20 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.currentPage.set(0);
       this.loadData();
     });
+  }
+
+  private aplicarCargo(cargo: Cargo | null): void {
+    this.currentUserRole.set(cargo);
+    if (cargo === 'SELLER') {
+      return;
+    }
+    if (cargo === 'USER' && this.pageTitle() === 'Serviços') {
+      this.pageTitle.set('Produtos'); // USER não tem a aba Serviços: abre direto nos CRUDs
+    }
+    this.categoryService.getAll();
+    this.suppliersService.getAll();
+    this.bannersService.getActive();
+    this.loadCurationPending();
   }
 
   loadCurationPending(): void {
@@ -335,11 +334,19 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.isConfirmModalOpen.set(true);
   }
 
+  recarregarServicos(): void {
+    this.session.carregar(true).subscribe();
+  }
+
   onTabChange(tab: AdminTab): void {
-    if (this.currentUserRole() === 'SELLER' && tab !== 'Rotas' && tab !== 'Alterar Senha') {
+    if (
+      this.currentUserRole() === 'SELLER' &&
+      tab !== 'Serviços' &&
+      tab !== 'Alterar Senha'
+    ) {
       return;
     }
-    if (this.currentUserRole() === 'USER' && (tab === 'Usuários' || tab === 'Rotas')) {
+    if (this.currentUserRole() === 'USER' && (tab === 'Usuários' || tab === 'Serviços')) {
       return;
     }
     this.pageTitle.set(tab);
@@ -348,20 +355,17 @@ export class AdminComponent implements OnInit, OnDestroy {
   loadData(): void {
     if (
       this.currentUserRole() === 'SELLER' &&
-      this.pageTitle() !== 'Rotas' &&
+      this.pageTitle() !== 'Serviços' &&
       this.pageTitle() !== 'Alterar Senha'
     ) {
-      this.pageTitle.set('Rotas');
+      this.pageTitle.set('Serviços');
       return;
     }
-    if (
-      this.currentUserRole() === 'USER' &&
-      (this.pageTitle() === 'Usuários' || this.pageTitle() === 'Rotas')
-    ) {
+    if (this.currentUserRole() === 'USER' && this.pageTitle() === 'Usuários') {
       this.pageTitle.set('Produtos');
       return;
     }
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return;
+    if (this.isTabSemTabela()) return;
 
     const term = this.search.value || '';
     const orderValue = this.orderBy.value || 'Nome (A-Z)';
@@ -421,6 +425,12 @@ export class AdminComponent implements OnInit, OnDestroy {
     };
 
     actions[this.pageTitle()]?.();
+  }
+
+  /** Abas sem tabela de CRUD: Serviços (hub) e Alterar Senha. */
+  isTabSemTabela(): boolean {
+    const aba = this.pageTitle();
+    return aba === 'Serviços' || aba === 'Alterar Senha';
   }
 
   onPageChange(page: number): void {
@@ -485,7 +495,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   columns = computed<TableColumn[]>(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return [];
+    if (this.isTabSemTabela()) return [];
 
     const cols: Record<string, TableColumn[]> = {
       'Usuários': [
@@ -547,7 +557,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   });
 
   tableData = computed(() => {
-    if (this.pageTitle() === 'Alterar Senha' || this.pageTitle() === 'Rotas') return [];
+    if (this.isTabSemTabela()) return [];
 
     const sourceMap: Record<string, any> = {
       'Produtos': this.productsService.adminProducts(),
@@ -686,13 +696,9 @@ export class AdminComponent implements OnInit, OnDestroy {
         this.loadData();
 
         if (type === 'Usuários') {
-          const email = this.tokenService.getUserEmail();
-          if (email) {
-            this.usersService.getByEmail(email).subscribe({
-              next: (user) => this.currentUserRole.set(user.role),
-              error: (err) => console.error('Failed to load user role', err)
-            });
-          }
+          this.session.carregar(true).subscribe((sessao) => {
+            if (sessao) this.currentUserRole.set(sessao.role);
+          });
         }
 
         const msgSucesso = isEdit ? 'Atualizado com sucesso!' : 'Cadastrado com sucesso!';
@@ -803,7 +809,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
 
     const newPassword = this.passwordForm.get('newPassword')?.value;
-    const currentUserEmail = this.tokenService.getUserEmail();
+    const currentUserEmail = this.session.email();
 
     if (!currentUserEmail) {
       this.showFeedback(401, 'Sessão inválida. Por favor, faça login novamente.');
