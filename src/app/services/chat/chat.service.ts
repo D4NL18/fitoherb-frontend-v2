@@ -1,5 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { CHAMADA_PUBLICA } from '../../core/interceptors/auth.interceptor';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ChatMessage, ChatResponsePayload, ChatAction } from '../../types/chat/chat.interface';
@@ -71,6 +72,9 @@ export class ChatService {
     this.http.post<ChatResponsePayload>(`${this.aiBaseUrl}/chat/messages`, {
       message: text,
       history: historyPayload
+    }, {
+      // Chat público do site: sem cookies de sessão nem refresh (P-506).
+      context: new HttpContext().set(CHAMADA_PUBLICA, true)
     }).subscribe({
       next: (res) => {
         this.isLoading.set(false);

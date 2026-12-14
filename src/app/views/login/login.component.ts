@@ -1,8 +1,14 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../services/auth/auth.service';
-import { TokenService } from '../../services/token/token.service';
+import { SessionService } from '../../services/session/session.service';
+import { NavegadorExterno } from '../../core/navegacao/navegador-externo.service';
+import { validarRetorno } from '../../core/auth/validar-retorno';
+import { detectarLoopDeRetorno } from '../../core/auth/anti-loop-retorno';
+import { NOMES_SERVICOS_EXTERNOS } from '../admin/components/hub-servicos/hub-servicos.model';
+import { SessaoRes } from '../../types/auth/SessaoRes.interface';
+import { environment } from '../../../environments/environment';
 import { AuthError } from '../../types/auth/AuthError.interface';
 import { InputComponent } from '../../shared/input/input.component';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -22,13 +28,71 @@ import { ModalResponseComponent } from '../../shared/modal-response/modal-respon
 })
 export class LoginComponent implements OnInit {
   private authService = inject(AuthService);
-  private tokenService = inject(TokenService);
+  private session = inject(SessionService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private navegador = inject(NavegadorExterno);
+
+  /** `?voltar=` bruto; validado só no momento do redirect e nunca logado (P-504). */
+  private voltar: string | null = null;
+
+  /** Verificando se já existe sessão (válida ou renovável) antes de mostrar o formulário. */
+  verificandoSessao = signal(true);
 
   ngOnInit() {
-    if (this.tokenService.isAuthenticated()) {
-      this.router.navigate(['/admin']);
+    this.voltar = this.route.snapshot.queryParamMap.get('voltar');
+    this.session.carregar().subscribe((sessao) => {
+      if (sessao) {
+        this.seguirAposLogin(sessao);
+        return;
+      }
+      this.verificandoSessao.set(false);
+    });
+  }
+
+  /**
+   * P-504: volta ao serviço de origem na mesma aba quando o `voltar` é válido e o cargo
+   * tem o serviço em `servicos[]`; sem acesso, vai ao hub com aviso; inválido, vai ao hub.
+   */
+  private seguirAposLogin(sessao: SessaoRes | null): void {
+    const destino = this.voltar ? validarRetorno(this.voltar, environment.retorno) : null;
+    if (destino && sessao) {
+      const nomeServico = NOMES_SERVICOS_EXTERNOS[destino.servico];
+      if (!sessao.servicos.includes(destino.servico)) {
+        this.irParaPainel(`Seu cargo não tem acesso a ${nomeServico}.`);
+        return;
+      }
+      // F-03: o serviço devolveu para o login de novo em menos de 30 s → não insiste.
+      if (detectarLoopDeRetorno(this.armazenamentoDaSessao(), destino.url, Date.now())) {
+        this.irParaPainel(`Não foi possível abrir ${nomeServico}. Tente novamente.`);
+        return;
+      }
+      this.navegador.irPara(destino.url);
+      return;
     }
+    this.irParaPainel();
+  }
+
+  private armazenamentoDaSessao(): Storage | null {
+    try {
+      return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  private irParaPainel(aviso?: string): void {
+    const navegacao = aviso
+      ? this.router.navigate(['/admin'], { state: { aviso } })
+      : this.router.navigate(['/admin']);
+    navegacao.then((success) => {
+      if (!success) {
+        this.verificandoSessao.set(false);
+        this.isLoading.set(false);
+        this.errorMessage.set('Falha ao redirecionar para o painel.');
+        this.modalResponseOpen.set(true);
+      }
+    });
   }
 
   email = '';
@@ -55,13 +119,7 @@ export class LoginComponent implements OnInit {
       .login({ email: this.email, password: this.password, rememberMe: this.rememberMe })
       .subscribe({
         next: () => {
-          this.router.navigate(['/admin']).then(success => {
-            if (!success) {
-              this.isLoading.set(false);
-              this.errorMessage.set('Falha ao redirecionar para o painel.');
-              this.modalResponseOpen.set(true);
-            }
-          });
+          this.session.carregar(true).subscribe((sessao) => this.seguirAposLogin(sessao));
         },
         error: (err) => {
           this.isLoading.set(false);
@@ -82,9 +140,6 @@ export class LoginComponent implements OnInit {
             this.errorStatus.set(status || 500);
           }
 
-          if (backendError?.errors) {
-            console.log('Campos com erro:', backendError.errors);
-          }
           this.modalResponseOpen.set(true);
         },
       });
