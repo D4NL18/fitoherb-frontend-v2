@@ -2,8 +2,10 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../../services/auth/auth.service';
+import { SessionService } from '../../../../services/session/session.service';
+import { Cargo } from '../../../../types/auth/SessaoRes.interface';
 
-export type AdminTab = 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Rotas' | 'Alterar Senha';
+export type AdminTab = 'Serviços' | 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners' | 'Alterar Senha';
 
 @Component({
   selector: 'app-admin-nav',
@@ -15,20 +17,24 @@ export type AdminTab = 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fo
 export class AdminNavComponent {
   router = inject(Router);
   authService = inject(AuthService);
+  private readonly session = inject(SessionService);
 
   activeTab = input.required<AdminTab>();
-  userRole = input<'ADMIN' | 'USER' | 'SELLER' | null>(null);
+  userRole = input<Cargo | null>(null);
+
+  /** Cargo efetivo: o informado pelo AdminComponent ou, na falta dele, o do SessionService (P-500). */
+  readonly cargo = computed<Cargo | null>(() => this.userRole() ?? this.session.cargo());
   tabChange = output<AdminTab>();
 
   isMenuOpen = signal(false);
 
   private readonly adminTabs: { label: AdminTab, icon: string }[] = [
+    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Produtos', icon: 'fa-solid fa-box' },
     { label: 'Categorias de Produtos', icon: 'fa-solid fa-tags' },
     { label: 'Fornecedores', icon: 'fa-solid fa-truck-fast' },
     { label: 'Banners', icon: 'fa-solid fa-image' },
     { label: 'Usuários', icon: 'fa-solid fa-users' },
-    { label: 'Rotas', icon: 'fa-solid fa-route' },
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
@@ -41,16 +47,16 @@ export class AdminNavComponent {
   ];
 
   private readonly sellerTabs: { label: AdminTab, icon: string }[] = [
-    { label: 'Rotas', icon: 'fa-solid fa-route' },
+    { label: 'Serviços', icon: 'fa-solid fa-grip' },
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
-  // Regras P-100 e P-107:
-  // - Vendedor (SELLER): Rotas e Alterar Senha
-  // - Usuário (USER): Acesso aos CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
+  // Regras P-100, P-107 e P-503 (aba "Serviços" primeira, exceto para USER, que abre direto nos CRUDs):
+  // - Vendedor (SELLER): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
+  // - Usuário (USER): sem a aba Serviços; CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {
-    const role = this.userRole();
+    const role = this.cargo();
     if (role === 'SELLER') {
       return this.sellerTabs;
     }

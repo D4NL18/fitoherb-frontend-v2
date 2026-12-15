@@ -28,6 +28,7 @@ import { InputComponent } from '../../../../shared/input/input.component';
 import { SelectComponent } from '../../../../shared/select/select.component';
 import { TextareaComponent } from '../../../../shared/textarea/textarea.component';
 import { environment } from '../../../../../environments/environment';
+import { COD_VENDEDOR_REGEX } from '../../../../types/auth/RegisterReq.interface';
 import {
   ProductSkuReq,
   ProductTopology
@@ -76,6 +77,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
   private readonly erpProductsService = inject(ErpProductsService);
   private searchSub?: Subscription;
   private skuChangesSub?: Subscription;
+  private roleChangesSub?: Subscription;
 
   entityForm!: FormGroup;
   selectedFile: File | null = null;
@@ -179,6 +181,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
     this.skuChangesSub?.unsubscribe();
+    this.roleChangesSub?.unsubscribe();
   }
 
   get skusFormArray(): FormArray {
@@ -259,6 +262,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     mode: 'create' | 'edit'
   ): void {
     this.skuChangesSub?.unsubscribe();
+    this.roleChangesSub?.unsubscribe();
 
     const common = {
       name: ['', [Validators.required, Validators.minLength(3)]]
@@ -288,8 +292,13 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
             { value: '', disabled: mode === 'edit' },
             [Validators.required, Validators.email]
           ],
-          role: ['USER', Validators.required]
+          role: ['USER', Validators.required],
+          codVendedor: [null as string | null]
         });
+        this.roleChangesSub = this.entityForm
+          .get('role')!
+          .valueChanges.subscribe((role: string) => this.ajustarCodVendedor(role));
+        this.ajustarCodVendedor(this.entityForm.get('role')!.value);
         break;
 
       case 'Fornecedores':
@@ -311,6 +320,22 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
         });
         break;
     }
+  }
+
+  /** P-502: código do vendedor obrigatório (e com formato do ERP) só para SELLER. */
+  private ajustarCodVendedor(role: string): void {
+    const controle = this.entityForm.get('codVendedor');
+    if (!controle) return;
+    if (role === 'SELLER') {
+      controle.setValidators([Validators.required, Validators.pattern(COD_VENDEDOR_REGEX)]);
+    } else {
+      controle.clearValidators();
+    }
+    controle.updateValueAndValidity({ emitEvent: false });
+  }
+
+  get ehSeller(): boolean {
+    return this.type() === 'Usuários' && this.entityForm?.get('role')?.value === 'SELLER';
   }
 
   private createSkuGroup(initial?: Partial<SkuRowValue>): FormGroup {
@@ -746,6 +771,10 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     }
 
     const finalPayload = { ...rawValue };
+    if (this.type() === 'Usuários') {
+      finalPayload.codVendedor =
+        finalPayload.role === 'SELLER' ? String(finalPayload.codVendedor ?? '').trim() : null;
+    }
     if (this.type() === 'Banners') {
       finalPayload.position = Number(finalPayload.position);
     }

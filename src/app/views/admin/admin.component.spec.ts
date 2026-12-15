@@ -1,17 +1,30 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { AdminComponent } from './admin.component';
-import { TokenService } from '../../services/token/token.service';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
+import { SessionService } from '../../services/session/session.service';
+import { Cargo, ServicoId } from '../../types/auth/SessaoRes.interface';
 import { environment } from '../../../environments/environment';
 
 describe('AdminComponent', () => {
   let component: AdminComponent;
   let fixture: ComponentFixture<AdminComponent>;
   let httpMock: HttpTestingController;
-  let tokenServiceSpy: jasmine.SpyObj<TokenService>;
+  let cargoSessao: ReturnType<typeof signal<Cargo | null>>;
+  let sessionStub: Partial<SessionService>;
+  const servicosSessao = signal<ServicoId[]>([]);
+
+  /** Os testes pré-existentes exercitam a aba Produtos; desde P-503 a aba inicial é "Serviços". */
+  const criarNaAbaProdutos = () => {
+    const f = TestBed.createComponent(AdminComponent);
+    f.componentInstance.pageTitle.set('Produtos');
+    f.detectChanges();
+    return f;
+  };
 
   const pendingItemMock: any = {
     slug: 'creatina-300g-black-skull',
@@ -61,9 +74,15 @@ describe('AdminComponent', () => {
   };
 
   beforeEach(async () => {
-    tokenServiceSpy = jasmine.createSpyObj('TokenService', ['getUserRole', 'getUserEmail', 'getToken', 'isAuthenticated']);
-    tokenServiceSpy.getUserRole.and.returnValue('ADMIN');
-    tokenServiceSpy.getUserEmail.and.returnValue(null);
+    cargoSessao = signal<Cargo | null>('ADMIN');
+    sessionStub = {
+      cargo: cargoSessao.asReadonly(),
+      email: signal<string | null>(null).asReadonly(),
+      servicos: servicosSessao.asReadonly(),
+      carregando: signal(false).asReadonly(),
+      status: signal<'pronta'>('pronta').asReadonly(),
+      carregar: jasmine.createSpy('carregar').and.returnValue(of(null))
+    };
 
     await TestBed.configureTestingModule({
       imports: [AdminComponent],
@@ -71,13 +90,13 @@ describe('AdminComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: TokenService, useValue: tokenServiceSpy }
+        { provide: SessionService, useValue: sessionStub }
       ]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(AdminComponent);
+    servicosSessao.set([]);
+    fixture = criarNaAbaProdutos();
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   afterEach(() => {
@@ -120,9 +139,8 @@ describe('AdminComponent', () => {
     expect(panelEl.textContent).toContain('Creatina 300g');
 
     // Act — repeat for USER role
-    tokenServiceSpy.getUserRole.and.returnValue('USER');
-    const userFixture = TestBed.createComponent(AdminComponent);
-    userFixture.detectChanges();
+    cargoSessao.set('USER');
+    const userFixture = criarNaAbaProdutos();
     flushInitialAdminRequests(true);
     userFixture.detectChanges();
     expect(userFixture.nativeElement.querySelector('app-quick-curation-panel')).toBeTruthy();
@@ -134,11 +152,12 @@ describe('AdminComponent', () => {
     // Drain initial ADMIN fixture requests first
     httpMock.match(() => true).forEach((r) => r.flush({ data: [], content: [] }));
 
-    tokenServiceSpy.getUserRole.and.returnValue('SELLER');
+    cargoSessao.set('SELLER');
     const sellerFixture = TestBed.createComponent(AdminComponent);
 
     // Act
     sellerFixture.detectChanges();
+    expect(sellerFixture.componentInstance.pageTitle()).toBe('Serviços');
     flushInitialAdminRequests(false);
     sellerFixture.detectChanges();
 
@@ -313,5 +332,66 @@ describe('AdminComponent', () => {
     const req = httpMock.expectOne((r) => r.url === `${environment.apiUrl}/products`);
     req.flush({ content: [], totalPages: 2, totalElements: 12, size: 10, number: 1, first: false, last: true, empty: true });
     expect(component.isTableLoading()).toBeFalse();
+  });
+
+  describe('aba "Serviços" (hub, P-503)', () => {
+    it('é a aba inicial e renderiza os cards de servicos[] da sessão', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      servicosSessao.set(['CATALOGO', 'PRODUTOS']);
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      const hub: HTMLElement = f.nativeElement.querySelector('app-hub-servicos');
+      expect(hub).toBeTruthy();
+      expect(hub.querySelector('[data-servico="CATALOGO"]')).toBeTruthy();
+      expect(f.nativeElement.querySelector('app-dynamic-table')).toBeNull();
+    });
+
+    it('card interno seleciona a aba existente correspondente', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      servicosSessao.set(['PRODUTOS']);
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      (f.nativeElement.querySelector('button[data-servico="PRODUTOS"]') as HTMLButtonElement).click();
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+    });
+
+    it('USER não tem a aba Serviços e abre direto em Produtos', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      cargoSessao.set('USER');
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+      f.componentInstance.onTabChange('Serviços');
+      expect(f.componentInstance.pageTitle()).toBe('Produtos');
+    });
+
+    it('SELLER pode ficar no hub e continua impedido de abrir CRUDs', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      cargoSessao.set('SELLER');
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      f.componentInstance.onTabChange('Produtos');
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      f.componentInstance.onTabChange('Alterar Senha');
+      expect(f.componentInstance.pageTitle()).toBe('Alterar Senha');
+    });
+  });
+
+  it('exibe o aviso "Seu cargo não tem acesso a ..." vindo do login (P-504)', () => {
+    httpMock = TestBed.inject(HttpTestingController);
+    spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({
+      extras: { state: { aviso: 'Seu cargo não tem acesso a Dashboard de Vendas.' } }
+    } as never);
+    const f = TestBed.createComponent(AdminComponent);
+    f.detectChanges();
+
+    expect(f.componentInstance.isResponseModalOpen()).toBeTrue();
+    expect(f.componentInstance.responseMessage()).toBe('Seu cargo não tem acesso a Dashboard de Vendas.');
+    expect(f.componentInstance.pageTitle()).toBe('Serviços');
   });
 });
