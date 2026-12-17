@@ -113,7 +113,7 @@ describe('AdminComponent', () => {
   it('should disable user actions if role is not ADMIN', () => {
     httpMock = TestBed.inject(HttpTestingController);
     component.pageTitle.set('Usuários');
-    component.currentUserRole.set('USER');
+    component.currentUserRole.set('USUARIO');
     expect(component.disableUserActions()).toBeTrue();
   });
 
@@ -124,8 +124,8 @@ describe('AdminComponent', () => {
     expect(component.disableUserActions()).toBeFalse();
   });
 
-  // TDD Red — Contrato 2 & P-413: QuickCurationPanel exibido para ADMIN e USER, bloqueado para SELLER
-  it('should load and display QuickCurationPanelComponent for ADMIN and USER when PENDING_IMAGE items exist', () => {
+  // TDD Red — Contrato 2 & P-413: QuickCurationPanel exibido para ADMIN e USUARIO, bloqueado para VENDEDOR e GERENTE
+  it('should load and display QuickCurationPanelComponent for ADMIN and USUARIO when PENDING_IMAGE items exist', () => {
     // Arrange
     httpMock = TestBed.inject(HttpTestingController);
     flushInitialAdminRequests(true);
@@ -138,21 +138,21 @@ describe('AdminComponent', () => {
     expect(panelEl).toBeTruthy();
     expect(panelEl.textContent).toContain('Creatina 300g');
 
-    // Act — repeat for USER role
-    cargoSessao.set('USER');
+    // Act — repeat for USUARIO role
+    cargoSessao.set('USUARIO');
     const userFixture = criarNaAbaProdutos();
     flushInitialAdminRequests(true);
     userFixture.detectChanges();
     expect(userFixture.nativeElement.querySelector('app-quick-curation-panel')).toBeTruthy();
   });
 
-  it('should NOT call getCurationPending or render QuickCurationPanelComponent for SELLER', () => {
+  it('should NOT call getCurationPending or render QuickCurationPanelComponent for VENDEDOR', () => {
     // Arrange
     httpMock = TestBed.inject(HttpTestingController);
     // Drain initial ADMIN fixture requests first
     httpMock.match(() => true).forEach((r) => r.flush({ data: [], content: [] }));
 
-    cargoSessao.set('SELLER');
+    cargoSessao.set('VENDEDOR');
     const sellerFixture = TestBed.createComponent(AdminComponent);
 
     // Act
@@ -358,9 +358,9 @@ describe('AdminComponent', () => {
       expect(f.componentInstance.pageTitle()).toBe('Produtos');
     });
 
-    it('USER não tem a aba Serviços e abre direto em Produtos', () => {
+    it('USUARIO não tem a aba Serviços e abre direto em Produtos', () => {
       httpMock = TestBed.inject(HttpTestingController);
-      cargoSessao.set('USER');
+      cargoSessao.set('USUARIO');
       const f = TestBed.createComponent(AdminComponent);
       f.detectChanges();
 
@@ -369,9 +369,9 @@ describe('AdminComponent', () => {
       expect(f.componentInstance.pageTitle()).toBe('Produtos');
     });
 
-    it('SELLER pode ficar no hub e continua impedido de abrir CRUDs', () => {
+    it('VENDEDOR pode ficar no hub e continua impedido de abrir CRUDs', () => {
       httpMock = TestBed.inject(HttpTestingController);
-      cargoSessao.set('SELLER');
+      cargoSessao.set('VENDEDOR');
       const f = TestBed.createComponent(AdminComponent);
       f.detectChanges();
 
@@ -379,6 +379,23 @@ describe('AdminComponent', () => {
       expect(f.componentInstance.pageTitle()).toBe('Serviços');
       f.componentInstance.onTabChange('Alterar Senha');
       expect(f.componentInstance.pageTitle()).toBe('Alterar Senha');
+    });
+
+    it('GERENTE exibe estado vazio sem disparar requisições CRUD nem curadoria', () => {
+      httpMock = TestBed.inject(HttpTestingController);
+      httpMock.match(() => true).forEach((r) => r.flush({ data: [], content: [] }));
+
+      cargoSessao.set('GERENTE');
+      const f = TestBed.createComponent(AdminComponent);
+      f.detectChanges();
+
+      expect(httpMock.match(() => true).length).toBe(0);
+      expect(f.nativeElement.querySelector('.gerente-empty-state')).toBeTruthy();
+      expect(f.nativeElement.querySelector('app-dynamic-table')).toBeNull();
+
+      f.componentInstance.onTabChange('Produtos');
+      f.detectChanges();
+      expect(httpMock.match(() => true).length).toBe(0);
     });
   });
 

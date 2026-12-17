@@ -6,6 +6,22 @@
 </app-admin-nav>
 
 <section class="admin-page-main">
+  @if (currentUserRole() === 'GERENTE') {
+    <header>
+      <div class="header-title-row">
+        <h1>Painel do Gerente</h1>
+      </div>
+      <p>Área reservada para os módulos gerenciais.</p>
+    </header>
+
+    <div class="gerente-empty-state" role="status">
+      <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+      <h2>Nenhum módulo disponível no momento</h2>
+      <p>
+        Seu perfil de Gerente está ativo, mas ainda não há seções configuradas para este painel.
+      </p>
+    </div>
+  } @else {
   <header>
     <div class="header-title-row">
       <h1>
@@ -149,9 +165,10 @@
       ></app-dynamic-table>
     </div>
   }
+  }
 </section>
 
-@if (isEntityModalOpen() && !isTabSemTabela()) {
+@if (isEntityModalOpen() && !isTabSemTabela() && currentUserRole() !== 'GERENTE') {
   <app-modal-entity
     [type]="$any(pageTitle())"
     [mode]="modalMode()"

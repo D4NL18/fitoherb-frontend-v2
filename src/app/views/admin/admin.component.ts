@@ -137,7 +137,7 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   canAccessCuration = computed(() => {
     const role = this.currentUserRole();
-    return role === 'ADMIN' || role === 'USER';
+    return role === 'ADMIN' || role === 'USUARIO';
   });
 
   orderOptions = computed(() => {
@@ -281,21 +281,23 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   private aplicarCargo(cargo: Cargo | null): void {
     this.currentUserRole.set(cargo);
-    if (cargo === 'SELLER') {
+    if (cargo === 'VENDEDOR' || cargo === 'GERENTE') {
       return;
     }
-    if (cargo === 'USER' && this.pageTitle() === 'Serviços') {
-      this.pageTitle.set('Produtos'); // USER não tem a aba Serviços: abre direto nos CRUDs
+    if (cargo === 'USUARIO' && this.pageTitle() === 'Serviços') {
+      this.pageTitle.set('Produtos'); // USUARIO não tem a aba Serviços: abre direto nos CRUDs
     }
-    this.categoryService.getAll();
-    this.suppliersService.getAll();
-    this.bannersService.getActive();
-    this.loadCurationPending();
+    if (cargo === 'ADMIN' || cargo === 'USUARIO') {
+      this.categoryService.getAll();
+      this.suppliersService.getAll();
+      this.bannersService.getActive();
+      this.loadCurationPending();
+    }
   }
 
   loadCurationPending(): void {
     const role = this.currentUserRole();
-    if (role === 'SELLER') {
+    if (role !== 'ADMIN' && role !== 'USUARIO') {
       return;
     }
 
@@ -339,29 +341,37 @@ export class AdminComponent implements OnInit, OnDestroy {
   }
 
   onTabChange(tab: AdminTab): void {
+    const role = this.currentUserRole();
+    if (role === 'GERENTE') {
+      return;
+    }
     if (
-      this.currentUserRole() === 'SELLER' &&
+      role === 'VENDEDOR' &&
       tab !== 'Serviços' &&
       tab !== 'Alterar Senha'
     ) {
       return;
     }
-    if (this.currentUserRole() === 'USER' && (tab === 'Usuários' || tab === 'Serviços')) {
+    if (role === 'USUARIO' && (tab === 'Usuários' || tab === 'Serviços')) {
       return;
     }
     this.pageTitle.set(tab);
   }
 
   loadData(): void {
+    const role = this.currentUserRole();
+    if (role === 'GERENTE') {
+      return;
+    }
     if (
-      this.currentUserRole() === 'SELLER' &&
+      role === 'VENDEDOR' &&
       this.pageTitle() !== 'Serviços' &&
       this.pageTitle() !== 'Alterar Senha'
     ) {
       this.pageTitle.set('Serviços');
       return;
     }
-    if (this.currentUserRole() === 'USER' && this.pageTitle() === 'Usuários') {
+    if (role === 'USUARIO' && this.pageTitle() === 'Usuários') {
       this.pageTitle.set('Produtos');
       return;
     }

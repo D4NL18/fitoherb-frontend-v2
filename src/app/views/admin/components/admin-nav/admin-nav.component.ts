@@ -51,19 +51,26 @@ export class AdminNavComponent {
     { label: 'Alterar Senha', icon: 'fa-solid fa-lock' }
   ];
 
-  // Regras P-100, P-107 e P-503 (aba "Serviços" primeira, exceto para USER, que abre direto nos CRUDs):
-  // - Vendedor (SELLER): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
-  // - Usuário (USER): sem a aba Serviços; CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
+  // Regras P-100, P-107 e P-503 (aba "Serviços" primeira, exceto para USUARIO, que abre direto nos CRUDs):
+  // - Vendedor (VENDEDOR): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
+  // - Usuário (USUARIO): sem a aba Serviços; CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
+  // - Gerente (GERENTE): sem abas configuradas por enquanto
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {
     const role = this.cargo();
-    if (role === 'SELLER') {
+    if (role === 'VENDEDOR') {
       return this.sellerTabs;
     }
-    if (role === 'USER') {
+    if (role === 'USUARIO') {
       return this.userTabs;
     }
-    return this.adminTabs;
+    if (role === 'GERENTE') {
+      return [];
+    }
+    if (role === 'ADMIN') {
+      return this.adminTabs;
+    }
+    return [];
   });
 
   toggleMenu() {

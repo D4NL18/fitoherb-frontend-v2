@@ -29,12 +29,12 @@ describe('roleGuard (P-505)', () => {
   });
 
   it('libera cargo presente em data.cargos', () => {
-    carregar.and.returnValue(of(sessao('SELLER')));
-    expect(executar(['ADMIN', 'SELLER'])).toBeTrue();
+    carregar.and.returnValue(of(sessao('VENDEDOR')));
+    expect(executar(['ADMIN', 'VENDEDOR'])).toBeTrue();
   });
 
   it('nega cargo fora da lista, mandando à página inicial', () => {
-    carregar.and.returnValue(of(sessao('USER')));
+    carregar.and.returnValue(of(sessao('USUARIO')));
     expect(caminho(executar(['ADMIN']))).toBe('/');
   });
 
@@ -44,13 +44,13 @@ describe('roleGuard (P-505)', () => {
   });
 
   it('rota sem data.cargos exige apenas sessão', () => {
-    carregar.and.returnValue(of(sessao('USER')));
+    carregar.and.returnValue(of(sessao('USUARIO')));
     expect(executar()).toBeTrue();
   });
 
-  it('/admin aceita os três cargos (comportamento atual preservado)', () => {
+  it('/admin aceita ADMIN, USUARIO, VENDEDOR e GERENTE', () => {
     const admin = routes.find((r) => r.path === 'admin');
     expect(admin?.canActivate).toContain(roleGuard);
-    expect(admin?.data?.['cargos']).toEqual(['ADMIN', 'USER', 'SELLER']);
+    expect(admin?.data?.['cargos']).toEqual(['ADMIN', 'USUARIO', 'VENDEDOR', 'GERENTE']);
   });
 });

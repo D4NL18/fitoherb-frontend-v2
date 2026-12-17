@@ -13,7 +13,7 @@ describe('SessionService', () => {
   const sessaoSeller = {
     name: 'Vendedor Teste',
     email: 'vendedor@fitoherb.com.br',
-    role: 'SELLER',
+    role: 'VENDEDOR',
     codVendedor: '0042',
     servicos: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'VENDEDOR']
   };
@@ -44,7 +44,7 @@ describe('SessionService', () => {
 
     expect(emitida).toEqual(sessaoSeller);
     expect(service.autenticado()).toBeTrue();
-    expect(service.cargo()).toBe('SELLER');
+    expect(service.cargo()).toBe('VENDEDOR');
     expect(service.email()).toBe('vendedor@fitoherb.com.br');
     expect(service.codVendedor()).toBe('0042');
     expect(service.servicos()).toEqual(['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'VENDEDOR']);
@@ -69,7 +69,7 @@ describe('SessionService', () => {
     service.carregar().subscribe();
     service.carregar().subscribe();
     httpMock.expectOne(meUrl).flush(sessaoSeller);
-    expect(service.cargo()).toBe('SELLER');
+    expect(service.cargo()).toBe('VENDEDOR');
   });
 
   it('fica anônima quando /auth/me responde 401', () => {
@@ -109,9 +109,13 @@ describe('SessionService', () => {
       expect(s?.servicos).toEqual(['CATALOGO']);
     });
 
-    it('zera codVendedor fora de SELLER', () => {
-      const s = normalizarSessao({ ...sessaoSeller, role: 'USER', codVendedor: '0042' });
+    it('zera codVendedor fora de VENDEDOR e aceita GERENTE', () => {
+      const s = normalizarSessao({ ...sessaoSeller, role: 'USUARIO', codVendedor: '0042' });
       expect(s?.codVendedor).toBeNull();
+
+      const g = normalizarSessao({ ...sessaoSeller, role: 'GERENTE', codVendedor: '0042', servicos: [] });
+      expect(g?.role).toBe('GERENTE');
+      expect(g?.codVendedor).toBeNull();
     });
   });
 });

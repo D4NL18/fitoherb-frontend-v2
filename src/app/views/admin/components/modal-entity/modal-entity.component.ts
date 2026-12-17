@@ -7,7 +7,8 @@ import {
   inject,
   input,
   output,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -160,17 +161,37 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     return '';
   });
 
-  roleOptions = ['USER', 'ADMIN', 'SELLER'];
+  roleOptions = ['ADMIN', 'USUARIO', 'VENDEDOR', 'GERENTE'];
+
+  private lastInitInputs: {
+    type: 'Usuários' | 'Produtos' | 'Categorias de Produtos' | 'Fornecedores' | 'Banners';
+    mode: 'create' | 'edit';
+    data: any;
+  } | null = null;
 
   constructor() {
-    effect(() => {
-      const currentType = this.type();
-      const currentMode = this.mode();
-      const currentData = this.data();
-      if (this.entityForm) {
-        this.initializeFormState(currentType, currentMode, currentData);
-      }
-    }, { allowSignalWrites: true });
+    effect(
+      () => {
+        const currentType = this.type();
+        const currentMode = this.mode();
+        const currentData = this.data();
+        untracked(() => {
+          if (
+            this.entityForm &&
+            this.lastInitInputs &&
+            this.lastInitInputs.type === currentType &&
+            this.lastInitInputs.mode === currentMode &&
+            this.lastInitInputs.data === currentData
+          ) {
+            return;
+          }
+          if (this.entityForm) {
+            this.initializeFormState(currentType, currentMode, currentData);
+          }
+        });
+      },
+      { allowSignalWrites: true }
+    );
   }
 
   ngOnInit(): void {
@@ -204,6 +225,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     mode: 'create' | 'edit',
     data: any
   ): void {
+    this.lastInitInputs = { type: entityType, mode, data };
     this.selectedFile = null;
     this.imagePreview = null;
     this.submitAttempted = false;
@@ -292,7 +314,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
             { value: '', disabled: mode === 'edit' },
             [Validators.required, Validators.email]
           ],
-          role: ['USER', Validators.required],
+          role: ['USUARIO', Validators.required],
           codVendedor: [null as string | null]
         });
         this.roleChangesSub = this.entityForm
@@ -322,11 +344,11 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** P-502: código do vendedor obrigatório (e com formato do ERP) só para SELLER. */
+  /** P-502: código do vendedor obrigatório (e com formato do ERP) só para VENDEDOR. */
   private ajustarCodVendedor(role: string): void {
     const controle = this.entityForm.get('codVendedor');
     if (!controle) return;
-    if (role === 'SELLER') {
+    if (role === 'VENDEDOR') {
       controle.setValidators([Validators.required, Validators.pattern(COD_VENDEDOR_REGEX)]);
     } else {
       controle.clearValidators();
@@ -334,8 +356,8 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     controle.updateValueAndValidity({ emitEvent: false });
   }
 
-  get ehSeller(): boolean {
-    return this.type() === 'Usuários' && this.entityForm?.get('role')?.value === 'SELLER';
+  get ehVendedor(): boolean {
+    return this.type() === 'Usuários' && this.entityForm?.get('role')?.value === 'VENDEDOR';
   }
 
   private createSkuGroup(initial?: Partial<SkuRowValue>): FormGroup {
@@ -773,7 +795,7 @@ export class ModalEntityComponent implements OnInit, OnDestroy {
     const finalPayload = { ...rawValue };
     if (this.type() === 'Usuários') {
       finalPayload.codVendedor =
-        finalPayload.role === 'SELLER' ? String(finalPayload.codVendedor ?? '').trim() : null;
+        finalPayload.role === 'VENDEDOR' ? String(finalPayload.codVendedor ?? '').trim() : null;
     }
     if (this.type() === 'Banners') {
       finalPayload.position = Number(finalPayload.position);
