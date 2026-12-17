@@ -1,4 +1,14 @@
-import { Component, input, forwardRef, HostListener, computed, signal, ElementRef } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  signal
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 
 @Component({
@@ -12,6 +22,9 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@a
   styleUrl: './select.component.scss'
 })
 export class SelectComponent implements ControlValueAccessor {
+  private readonly el = inject(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+
   label = input<string>();
   id = input.required<string>();
   placeholder = input<string>('Selecione uma opção');
@@ -21,53 +34,67 @@ export class SelectComponent implements ControlValueAccessor {
   showError = input<boolean>(false);
   searchable = input<boolean>(false);
 
-  value: any = '';
-  disabled = false;
-  isOpen = false;
+  value = signal<string>('');
+  disabled = signal(false);
+  isOpen = signal(false);
   searchTerm = signal('');
 
   filteredOptions = computed(() => {
     const term = this.searchTerm().toLowerCase();
-    return this.options().filter(opt => opt.toLowerCase().includes(term));
+    return this.options().filter((opt) => opt.toLowerCase().includes(term));
   });
 
-  onChange: any = () => {};
-  onTouched: any = () => {};
-
-  constructor(private el: ElementRef) {}
+  onChange: (value: string) => void = () => {};
+  onTouched: () => void = () => {};
 
   @HostListener('document:click', ['$event'])
-  onClickOutside(event: Event) {
-    if (!this.el.nativeElement.contains(event.target) && this.isOpen) {
-      this.isOpen = false;
+  onClickOutside(event: Event): void {
+    if (!this.el.nativeElement.contains(event.target) && this.isOpen()) {
+      this.isOpen.set(false);
       this.onTouched();
     }
   }
 
-  writeValue(val: any): void { this.value = val; }
-  registerOnChange(fn: any): void { this.onChange = fn; }
-  registerOnTouched(fn: any): void { this.onTouched = fn; }
-  setDisabledState(disabled: boolean): void { this.disabled = disabled; }
+  writeValue(val: unknown): void {
+    this.value.set(val == null ? '' : String(val));
+    this.cdr.markForCheck();
+  }
 
-  toggleOpen(event: Event) {
-    if (this.disabled) return;
-    this.isOpen = !this.isOpen;
-    if (this.isOpen) {
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(disabled: boolean): void {
+    this.disabled.set(disabled);
+    this.cdr.markForCheck();
+  }
+
+  toggleOpen(_event: Event): void {
+    if (this.disabled()) return;
+    const nextOpen = !this.isOpen();
+    this.isOpen.set(nextOpen);
+    if (nextOpen) {
       this.searchTerm.set(''); // reset search when opening
     } else {
       this.onTouched();
     }
   }
 
-  onSearch(event: Event) {
+  onSearch(event: Event): void {
     this.searchTerm.set((event.target as HTMLInputElement).value);
   }
 
-  selectOption(opt: string, event: Event) {
+  selectOption(opt: string, event: Event): void {
     event.stopPropagation();
-    this.value = opt;
+    if (this.disabled()) return;
+    this.value.set(opt);
     this.onChange(opt);
-    this.isOpen = false;
+    this.isOpen.set(false);
     this.onTouched();
+    this.cdr.markForCheck();
   }
 }
