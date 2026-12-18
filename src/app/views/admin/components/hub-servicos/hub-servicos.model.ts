@@ -52,9 +52,17 @@ const INTERNOS: { id: ServicoId; aba: AdminTab; descricao: string; icone: string
  * Externos primeiro (nova aba), depois os atalhos das abas internas. IDs sem card
  * (ex.: CATALOGO_ADMIN, que é permissão dentro do catálogo, e ROTAS, migrado para a Área do Vendedor) são ignorados.
  */
-export function montarCardsDoHub(servicos: readonly ServicoId[], urls: UrlsServicosExternos): CardHub[] {
+export function montarCardsDoHub(
+  servicos: readonly ServicoId[],
+  urls: UrlsServicosExternos,
+  cargo?: string | null
+): CardHub[] {
   const permitidos = new Set(servicos);
-  const externos: CardHub[] = EXTERNOS.filter((e) => permitidos.has(e.id)).map((e) => ({
+  const ordenados =
+    cargo === 'VENDEDOR' || cargo === 'GERENTE'
+      ? [...EXTERNOS].sort((a, b) => (a.id === 'VENDEDOR' ? -1 : b.id === 'VENDEDOR' ? 1 : 0))
+      : EXTERNOS;
+  const externos: CardHub[] = ordenados.filter((e) => permitidos.has(e.id)).map((e) => ({
     tipo: 'externo',
     id: e.id,
     titulo: e.id === 'LISTA_PRECOS' ? 'Lista de Preços' : NOMES_SERVICOS_EXTERNOS[e.id],
@@ -63,7 +71,7 @@ export function montarCardsDoHub(servicos: readonly ServicoId[], urls: UrlsServi
     url:
       e.id === 'LISTA_PRECOS'
         ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu/lista-precos`
-        : e.id === 'CATALOGO' && permitidos.has('CATALOGO_ADMIN')
+        : e.id === 'CATALOGO' && (permitidos.has('CATALOGO_ADMIN') || cargo === 'GERENTE')
           ? `${urls.CATALOGO.replace(/\/+$/, '')}/menu`
           : urls[e.id]
   }));

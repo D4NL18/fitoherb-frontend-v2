@@ -92,7 +92,7 @@ export class ErpProductsService {
   }
 
   /**
-   * Lista produtos ativos pendentes de imagem na fila de Curadoria Rápida (ROLE_ADMIN / ROLE_USER).
+   * Lista produtos ativos pendentes de imagem na fila de Curadoria Rápida (ROLE_ADMIN / ROLE_USUARIO).
    */
   getCurationPending(
     filters: CurationPendingFilterParams = {}

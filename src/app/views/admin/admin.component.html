@@ -32,6 +32,7 @@
   @if (pageTitle() === 'Serviços') {
     <app-hub-servicos
       [servicos]="servicosDaSessao()"
+      [cargo]="currentUserRole()"
       [carregando]="sessaoCarregando()"
       [erro]="sessaoComErro()"
       (abrirAba)="onTabChange($event)"
