@@ -325,32 +325,62 @@ describe('ModalEntityComponent', () => {
     expect(uploadSection?.classList.contains('upload-highlight') || uploadSection?.classList.contains('focus-highlight')).toBeTrue();
   });
 
-  describe('Usuários: cargo SELLER e código do vendedor (P-502)', () => {
+  describe('Produtos: estabilidade do formulário e selects', () => {
+    it('não reconstrói entityForm após inicialização e preserva categoria e fornecedor selecionados no DOM', () => {
+      setupComponent('Produtos', 'create');
+      const formRef = component.entityForm;
+
+      const catSelect: HTMLElement = fixture.nativeElement.querySelector('app-select[formControlName="categoryName"]');
+      (catSelect.querySelector('.select-wrapper') as HTMLElement).click();
+      fixture.detectChanges();
+      (catSelect.querySelector('.option:not(.placeholder-option)') as HTMLElement).click();
+      fixture.detectChanges();
+
+      const supSelect: HTMLElement = fixture.nativeElement.querySelector('app-select[formControlName="supplierName"]');
+      (supSelect.querySelector('.select-wrapper') as HTMLElement).click();
+      fixture.detectChanges();
+      (supSelect.querySelector('.option:not(.placeholder-option)') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(component.entityForm).toBe(formRef);
+      expect(component.entityForm.get('categoryName')?.value).toBe('Proteínas');
+      expect(catSelect.querySelector('.selected-value')?.textContent?.trim()).toBe('Proteínas');
+      expect(component.entityForm.get('supplierName')?.value).toBe('Probiótica');
+      expect(supSelect.querySelector('.selected-value')?.textContent?.trim()).toBe('Probiótica');
+    });
+  });
+
+  describe('Usuários: cargo VENDEDOR e código do vendedor (P-502)', () => {
     const preencher = (role: string, codVendedor: string | null = null) => {
       component.entityForm.patchValue({ name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role, codVendedor });
     };
 
     beforeEach(() => setupComponent('Usuários', 'create'));
 
-    it('oferece os três cargos', () => {
-      expect(component.roleOptions).toEqual(jasmine.arrayContaining(['ADMIN', 'USER', 'SELLER']));
+    it('oferece os quatro cargos e inicia com USUARIO', () => {
+      expect(component.roleOptions).toEqual(['ADMIN', 'USUARIO', 'VENDEDOR', 'GERENTE']);
+      expect(component.entityForm.get('role')?.value).toBe('USUARIO');
     });
 
-    it('só mostra o campo "Código do vendedor (ERP)" para SELLER', () => {
-      preencher('USER');
+    it('só mostra o campo "Código do vendedor (ERP)" para VENDEDOR', () => {
+      preencher('USUARIO');
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('#codVendedor')).toBeNull();
 
-      preencher('SELLER');
+      preencher('GERENTE');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#codVendedor')).toBeNull();
+
+      preencher('VENDEDOR');
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('#codVendedor')).toBeTruthy();
       expect(fixture.nativeElement.textContent).toContain('Código do vendedor (ERP)');
     });
 
-    it('exige o código quando o cargo é SELLER', () => {
+    it('exige o código quando o cargo é VENDEDOR', () => {
       const emitido = jasmine.createSpy('save');
       component.save.subscribe(emitido);
-      preencher('SELLER', '');
+      preencher('VENDEDOR', '');
       component.onSubmit();
       expect(emitido).not.toHaveBeenCalled();
       expect(component.entityForm.get('codVendedor')?.hasError('required')).toBeTrue();
@@ -358,7 +388,7 @@ describe('ModalEntityComponent', () => {
 
     it('aceita só letras e números, até 20 caracteres (igual ao backend)', () => {
       const valido = (v: string) => {
-        preencher('SELLER', v);
+        preencher('VENDEDOR', v);
         return component.entityForm.get('codVendedor')!.valid;
       };
       expect(valido('0042')).toBeTrue();
@@ -370,30 +400,30 @@ describe('ModalEntityComponent', () => {
       expect(valido('abc def;')).toBeFalse();
     });
 
-    it('envia codVendedor no payload para SELLER', () => {
+    it('envia codVendedor no payload para VENDEDOR', () => {
       const emitido = jasmine.createSpy('save');
       component.save.subscribe(emitido);
-      preencher('SELLER', '0042');
+      preencher('VENDEDOR', '0042');
       component.onSubmit();
       expect(emitido).toHaveBeenCalledWith({
-        form: { name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'SELLER', codVendedor: '0042' },
+        form: { name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'VENDEDOR', codVendedor: '0042' },
         image: undefined
       });
     });
 
-    it('envia codVendedor nulo para os demais cargos, mesmo se algo foi digitado antes', () => {
+    it('envia codVendedor nulo para os demais cargos (ADMIN, USUARIO, GERENTE), mesmo se algo foi digitado antes', () => {
       const emitido = jasmine.createSpy('save');
       component.save.subscribe(emitido);
-      preencher('SELLER', '0042');
-      preencher('ADMIN');
+      preencher('VENDEDOR', '0042');
+      preencher('GERENTE');
       component.onSubmit();
       expect(emitido.calls.mostRecent().args[0].form).toEqual({
-        name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'ADMIN', codVendedor: null
+        name: 'Fulano de Tal', email: 'fulano@fitoherb.com.br', role: 'GERENTE', codVendedor: null
       });
     });
 
-    it('preenche o código na edição de um SELLER', () => {
-      setupComponent('Usuários', 'edit', { name: 'Vend', email: 'v@fitoherb.com.br', role: 'SELLER', codVendedor: '0042' });
+    it('preenche o código na edição de um VENDEDOR', () => {
+      setupComponent('Usuários', 'edit', { name: 'Vend', email: 'v@fitoherb.com.br', role: 'VENDEDOR', codVendedor: '0042' });
       expect(component.entityForm.get('codVendedor')?.value).toBe('0042');
       expect(component.entityForm.get('codVendedor')?.valid).toBeTrue();
     });

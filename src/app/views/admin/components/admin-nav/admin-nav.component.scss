@@ -5,13 +5,18 @@
   flex-direction: column;
   background-color: styles.$primary-color;
   height: 100vh;
+  height: 100dvh;
   width: 300px;
   flex-shrink: 0;
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
   z-index: 100;
 
   @media (max-width: 768px) {
+    position: sticky;
+    top: 0;
+    left: auto;
     width: 100%;
     height: auto;
   }

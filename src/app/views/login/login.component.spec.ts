@@ -25,7 +25,7 @@ describe('LoginComponent', () => {
   const sessao = (servicos: ServicoId[]): SessaoRes => ({
     name: 'Teste',
     email: 't@fitoherb.com.br',
-    role: 'USER',
+    role: 'USUARIO',
     codVendedor: null,
     servicos
   });

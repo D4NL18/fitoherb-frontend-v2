@@ -6,13 +6,13 @@ import { ServicoId } from '../../../../types/auth/SessaoRes.interface';
 import { environment } from '../../../../../environments/environment';
 
 /** Matriz do contrato auth-hub, seção 4 (o que /auth/me devolve por cargo). */
-const SERVICOS_POR_CARGO: Record<'ADMIN' | 'USER' | 'SELLER', ServicoId[]> = {
+const SERVICOS_POR_CARGO: Record<'ADMIN' | 'USUARIO' | 'VENDEDOR', ServicoId[]> = {
   ADMIN: [
     'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'USUARIOS', 'ROTAS', 'ALTERAR_SENHA',
     'DASHBOARD', 'CATALOGO', 'CATALOGO_ADMIN', 'LISTA_PRECOS', 'VENDEDOR'
   ],
-  USER: ['PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA', 'CATALOGO'],
-  SELLER: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'LISTA_PRECOS', 'VENDEDOR']
+  USUARIO: ['PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA', 'CATALOGO'],
+  VENDEDOR: ['ROTAS', 'ALTERAR_SENHA', 'CATALOGO', 'LISTA_PRECOS', 'VENDEDOR']
 };
 
 describe('montarCardsDoHub', () => {
@@ -25,18 +25,29 @@ describe('montarCardsDoHub', () => {
     ]);
   });
 
-  it('USER vê Catálogo e os CRUDs, sem Dashboard, Vendedor, Usuários e Rotas', () => {
-    expect(ids(SERVICOS_POR_CARGO.USER)).toEqual([
+  it('USUARIO vê Catálogo e os CRUDs, sem Dashboard, Vendedor, Usuários e Rotas', () => {
+    expect(ids(SERVICOS_POR_CARGO.USUARIO)).toEqual([
       'CATALOGO', 'PRODUTOS', 'CATEGORIAS', 'FORNECEDORES', 'BANNERS', 'ALTERAR_SENHA'
     ]);
   });
 
-  it('SELLER vê Catálogo, Área do Vendedor e Alterar Senha (ignorando ROTAS)', () => {
-    expect(ids(SERVICOS_POR_CARGO.SELLER)).toEqual(['CATALOGO', 'LISTA_PRECOS', 'VENDEDOR', 'ALTERAR_SENHA']);
+  it('VENDEDOR e GERENTE veem Área do Vendedor primeiro, depois Catálogo e Lista de Preços', () => {
+    const vendedorIds = montarCardsDoHub(
+      SERVICOS_POR_CARGO.VENDEDOR,
+      environment.servicosExternos,
+      'VENDEDOR'
+    ).map((c) => c.id);
+    const gerenteIds = montarCardsDoHub(
+      SERVICOS_POR_CARGO.VENDEDOR,
+      environment.servicosExternos,
+      'GERENTE'
+    ).map((c) => c.id);
+    expect(vendedorIds).toEqual(['VENDEDOR', 'CATALOGO', 'LISTA_PRECOS', 'ALTERAR_SENHA']);
+    expect(gerenteIds).toEqual(['VENDEDOR', 'CATALOGO', 'LISTA_PRECOS', 'ALTERAR_SENHA']);
   });
 
   it('LISTA_PRECOS abre a rota /menu/lista-precos do Cat\u00e1logo', () => {
-    const card = montarCardsDoHub(SERVICOS_POR_CARGO.SELLER, environment.servicosExternos).find((c) => c.id === 'LISTA_PRECOS');
+    const card = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos).find((c) => c.id === 'LISTA_PRECOS');
     expect(card).toEqual(jasmine.objectContaining({ tipo: 'externo', titulo: 'Lista de Pre\u00e7os', url: `${environment.servicosExternos.CATALOGO}/menu/lista-precos` }));
   });
 
@@ -45,12 +56,14 @@ describe('montarCardsDoHub', () => {
     expect(cards[0]).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.DASHBOARD }));
   });
 
-  it('direciona ADMIN (CATALOGO_ADMIN) para /menu do Catálogo e demais cargos para a raiz', () => {
-    const adminCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.ADMIN, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
-    const sellerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.SELLER, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
-    const userCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.USER, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
+  it('direciona ADMIN (CATALOGO_ADMIN) e GERENTE para /menu do Catálogo e demais cargos para a raiz', () => {
+    const adminCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.ADMIN, environment.servicosExternos, 'ADMIN').find((c) => c.id === 'CATALOGO');
+    const managerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos, 'GERENTE').find((c) => c.id === 'CATALOGO');
+    const sellerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos, 'VENDEDOR').find((c) => c.id === 'CATALOGO');
+    const userCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.USUARIO, environment.servicosExternos, 'USUARIO').find((c) => c.id === 'CATALOGO');
 
     expect(adminCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: `${environment.servicosExternos.CATALOGO}/menu` }));
+    expect(managerCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: `${environment.servicosExternos.CATALOGO}/menu` }));
     expect(sellerCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
     expect(userCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
   });
@@ -73,7 +86,7 @@ describe('HubServicosComponent', () => {
     await TestBed.configureTestingModule({ imports: [HubServicosComponent] }).compileComponents();
   });
 
-  for (const cargo of ['ADMIN', 'USER', 'SELLER'] as const) {
+  for (const cargo of ['ADMIN', 'USUARIO', 'VENDEDOR'] as const) {
     it(`${cargo} vê exatamente os cards do seu cargo`, () => {
       montar(SERVICOS_POR_CARGO[cargo]);
       const renderizados = Array.from(el.querySelectorAll('[data-servico]')).map((n) => n.getAttribute('data-servico'));
