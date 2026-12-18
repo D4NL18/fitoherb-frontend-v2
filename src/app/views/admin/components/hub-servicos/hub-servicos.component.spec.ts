@@ -31,8 +31,19 @@ describe('montarCardsDoHub', () => {
     ]);
   });
 
-  it('VENDEDOR vê Catálogo, Área do Vendedor e Alterar Senha (ignorando ROTAS)', () => {
-    expect(ids(SERVICOS_POR_CARGO.VENDEDOR)).toEqual(['CATALOGO', 'LISTA_PRECOS', 'VENDEDOR', 'ALTERAR_SENHA']);
+  it('VENDEDOR e GERENTE veem Área do Vendedor primeiro, depois Catálogo e Lista de Preços', () => {
+    const vendedorIds = montarCardsDoHub(
+      SERVICOS_POR_CARGO.VENDEDOR,
+      environment.servicosExternos,
+      'VENDEDOR'
+    ).map((c) => c.id);
+    const gerenteIds = montarCardsDoHub(
+      SERVICOS_POR_CARGO.VENDEDOR,
+      environment.servicosExternos,
+      'GERENTE'
+    ).map((c) => c.id);
+    expect(vendedorIds).toEqual(['VENDEDOR', 'CATALOGO', 'LISTA_PRECOS', 'ALTERAR_SENHA']);
+    expect(gerenteIds).toEqual(['VENDEDOR', 'CATALOGO', 'LISTA_PRECOS', 'ALTERAR_SENHA']);
   });
 
   it('LISTA_PRECOS abre a rota /menu/lista-precos do Cat\u00e1logo', () => {
@@ -45,12 +56,14 @@ describe('montarCardsDoHub', () => {
     expect(cards[0]).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.DASHBOARD }));
   });
 
-  it('direciona ADMIN (CATALOGO_ADMIN) para /menu do Catálogo e demais cargos para a raiz', () => {
-    const adminCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.ADMIN, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
-    const sellerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
-    const userCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.USUARIO, environment.servicosExternos).find((c) => c.id === 'CATALOGO');
+  it('direciona ADMIN (CATALOGO_ADMIN) e GERENTE para /menu do Catálogo e demais cargos para a raiz', () => {
+    const adminCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.ADMIN, environment.servicosExternos, 'ADMIN').find((c) => c.id === 'CATALOGO');
+    const managerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos, 'GERENTE').find((c) => c.id === 'CATALOGO');
+    const sellerCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.VENDEDOR, environment.servicosExternos, 'VENDEDOR').find((c) => c.id === 'CATALOGO');
+    const userCatalogo = montarCardsDoHub(SERVICOS_POR_CARGO.USUARIO, environment.servicosExternos, 'USUARIO').find((c) => c.id === 'CATALOGO');
 
     expect(adminCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: `${environment.servicosExternos.CATALOGO}/menu` }));
+    expect(managerCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: `${environment.servicosExternos.CATALOGO}/menu` }));
     expect(sellerCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
     expect(userCatalogo).toEqual(jasmine.objectContaining({ tipo: 'externo', url: environment.servicosExternos.CATALOGO }));
   });

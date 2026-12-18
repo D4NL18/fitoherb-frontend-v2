@@ -381,20 +381,36 @@ describe('AdminComponent', () => {
       expect(f.componentInstance.pageTitle()).toBe('Alterar Senha');
     });
 
-    it('GERENTE exibe estado vazio sem disparar requisições CRUD nem curadoria', () => {
+    it('GERENTE abre no hub Serviços sem disparar requisições CRUD nem curadoria e pode alternar apenas para Alterar Senha', () => {
       httpMock = TestBed.inject(HttpTestingController);
       httpMock.match(() => true).forEach((r) => r.flush({ data: [], content: [] }));
 
       cargoSessao.set('GERENTE');
+      servicosSessao.set(['CATALOGO', 'LISTA_PRECOS', 'VENDEDOR', 'ROTAS']);
       const f = TestBed.createComponent(AdminComponent);
       f.detectChanges();
 
       expect(httpMock.match(() => true).length).toBe(0);
-      expect(f.nativeElement.querySelector('.gerente-empty-state')).toBeTruthy();
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      expect(f.nativeElement.querySelector('.gerente-empty-state')).toBeNull();
       expect(f.nativeElement.querySelector('app-dynamic-table')).toBeNull();
+      expect(f.nativeElement.querySelector('app-quick-curation-panel')).toBeNull();
+
+      const hub: HTMLElement = f.nativeElement.querySelector('app-hub-servicos');
+      expect(hub).toBeTruthy();
+      expect(hub.querySelector('[data-servico="CATALOGO"]')).toBeTruthy();
+      expect(hub.querySelector('[data-servico="LISTA_PRECOS"]')).toBeTruthy();
+      expect(hub.querySelector('[data-servico="VENDEDOR"]')).toBeTruthy();
+      expect(hub.querySelector('[data-servico="ROTAS"]')).toBeNull();
 
       f.componentInstance.onTabChange('Produtos');
       f.detectChanges();
+      expect(f.componentInstance.pageTitle()).toBe('Serviços');
+      expect(httpMock.match(() => true).length).toBe(0);
+
+      f.componentInstance.onTabChange('Alterar Senha');
+      f.detectChanges();
+      expect(f.componentInstance.pageTitle()).toBe('Alterar Senha');
       expect(httpMock.match(() => true).length).toBe(0);
     });
   });

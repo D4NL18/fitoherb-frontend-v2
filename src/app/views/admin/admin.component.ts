@@ -342,11 +342,8 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   onTabChange(tab: AdminTab): void {
     const role = this.currentUserRole();
-    if (role === 'GERENTE') {
-      return;
-    }
     if (
-      role === 'VENDEDOR' &&
+      (role === 'VENDEDOR' || role === 'GERENTE') &&
       tab !== 'Serviços' &&
       tab !== 'Alterar Senha'
     ) {
@@ -360,11 +357,8 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   loadData(): void {
     const role = this.currentUserRole();
-    if (role === 'GERENTE') {
-      return;
-    }
     if (
-      role === 'VENDEDOR' &&
+      (role === 'VENDEDOR' || role === 'GERENTE') &&
       this.pageTitle() !== 'Serviços' &&
       this.pageTitle() !== 'Alterar Senha'
     ) {

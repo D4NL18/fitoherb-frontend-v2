@@ -43,7 +43,7 @@ describe('AdminNavComponent', () => {
     expect(rotulos()).toEqual(['Produtos', 'Categorias de Produtos', 'Fornecedores', 'Banners', 'Alterar Senha']);
 
     cargoSessao.set('GERENTE');
-    expect(rotulos()).toEqual([]);
+    expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
 
     cargoSessao.set('ADMIN');
     expect(rotulos()).toEqual([
@@ -51,17 +51,17 @@ describe('AdminNavComponent', () => {
     ]);
   });
 
-  it('retorna lista vazia quando o cargo é nulo ou GERENTE (fail-closed)', () => {
+  it('retorna lista vazia quando o cargo é nulo (fail-closed)', () => {
     cargoSessao.set(null);
-    expect(rotulos()).toEqual([]);
-
-    fixture.componentRef.setInput('userRole', 'GERENTE');
     expect(rotulos()).toEqual([]);
   });
 
   it('prioriza o cargo informado pelo AdminComponent', () => {
     cargoSessao.set('ADMIN');
     fixture.componentRef.setInput('userRole', 'VENDEDOR');
+    expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
+
+    fixture.componentRef.setInput('userRole', 'GERENTE');
     expect(rotulos()).toEqual(['Serviços', 'Alterar Senha']);
   });
 });

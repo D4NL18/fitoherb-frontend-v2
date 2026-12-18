@@ -18,6 +18,7 @@ import { CardHub, montarCardsDoHub } from './hub-servicos.model';
 })
 export class HubServicosComponent {
   servicos = input.required<readonly ServicoId[]>();
+  cargo = input<string | null>(null);
   carregando = input<boolean>(false);
   erro = input<boolean>(false);
 
@@ -26,7 +27,9 @@ export class HubServicosComponent {
 
   readonly skeletons = [1, 2, 3];
 
-  readonly cards = computed<CardHub[]>(() => montarCardsDoHub(this.servicos(), environment.servicosExternos));
+  readonly cards = computed<CardHub[]>(() =>
+    montarCardsDoHub(this.servicos(), environment.servicosExternos, this.cargo())
+  );
   readonly externos = computed(() => this.cards().filter((c) => c.tipo === 'externo'));
   readonly internos = computed(() => this.cards().filter((c) => c.tipo === 'interno'));
 }

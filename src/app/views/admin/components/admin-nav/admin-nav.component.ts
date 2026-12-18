@@ -54,18 +54,15 @@ export class AdminNavComponent {
   // Regras P-100, P-107 e P-503 (aba "Serviços" primeira, exceto para USUARIO, que abre direto nos CRUDs):
   // - Vendedor (VENDEDOR): Serviços (hub) e Alterar Senha (Rotas migrado para Área do Vendedor)
   // - Usuário (USUARIO): sem a aba Serviços; CRUDs (Produtos, Categorias, Fornecedores, Banners) e Alterar Senha
-  // - Gerente (GERENTE): sem abas configuradas por enquanto
+  // - Gerente (GERENTE): Serviços (hub) e Alterar Senha
   // - Administrador (ADMIN): Acesso total a todas as abas
   tabs = computed(() => {
     const role = this.cargo();
-    if (role === 'VENDEDOR') {
+    if (role === 'VENDEDOR' || role === 'GERENTE') {
       return this.sellerTabs;
     }
     if (role === 'USUARIO') {
       return this.userTabs;
-    }
-    if (role === 'GERENTE') {
-      return [];
     }
     if (role === 'ADMIN') {
       return this.adminTabs;
