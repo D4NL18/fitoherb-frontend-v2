@@ -10,6 +10,6 @@ export interface RegisterReq {
   email: string;
   name: string;
   role: Cargo;
-  /** Obrigatório quando `role = SELLER`; `null`/ausente para os demais cargos. */
+  /** Obrigatório quando `role = VENDEDOR`; `null`/ausente para os demais cargos. */
   codVendedor?: string | null;
 }

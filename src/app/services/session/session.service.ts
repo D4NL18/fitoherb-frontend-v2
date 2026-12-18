@@ -27,7 +27,7 @@ export function normalizarSessao(corpo: unknown): SessaoRes | null {
   );
 
   const codVendedor =
-    role === 'SELLER' && typeof bruto['codVendedor'] === 'string' ? bruto['codVendedor'] : null;
+    role === 'VENDEDOR' && typeof bruto['codVendedor'] === 'string' ? bruto['codVendedor'] : null;
 
   return {
     name: bruto['name'] as string,

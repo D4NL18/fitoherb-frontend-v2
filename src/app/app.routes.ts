@@ -47,7 +47,7 @@ export const routes: Routes = [
     component: AdminComponent,
     title: 'Admin - Fitoherb',
     canActivate: [authGuard, roleGuard],
-    // P-505: os três cargos entram no painel; as abas por cargo seguem no admin-nav.
-    data: { cargos: ['ADMIN', 'USER', 'SELLER'] satisfies Cargo[] },
+    // P-505: os cargos entram no painel; as abas por cargo seguem no admin-nav.
+    data: { cargos: ['ADMIN', 'USUARIO', 'VENDEDOR', 'GERENTE'] satisfies Cargo[] },
   },
 ];

@@ -1,18 +1,18 @@
-<div class="form-group" [class.disabled]="disabled">
+<div class="form-group" [class.disabled]="disabled()">
   @if (label()) { <label [for]="id()">{{ label() }} @if (required()) { <span>*</span> }</label> }
   <div class="select-wrapper" (click)="toggleOpen($event)">
     <div 
       class="selected-value" 
       [id]="id()" 
       [class.invalid]="showError()"
-      [class.placeholder-text]="!value"
+      [class.placeholder-text]="!value()"
       tabindex="0"
       (blur)="onTouched()"
     >
-      {{ value || placeholder() }}
+      {{ value() || placeholder() }}
     </div>
 
-    @if (isOpen) {
+    @if (isOpen()) {
       <div class="dropdown-list" (click)="$event.stopPropagation()">
         @if (searchable()) {
           <div class="search-box">
@@ -29,15 +29,15 @@
         <div class="options-container">
           <div 
             class="option placeholder-option" 
-            [class.selected]="!value"
+            [class.selected]="!value()"
             (click)="selectOption('', $event)"
           >
             {{ placeholder() }}
           </div>
-          @for (opt of filteredOptions(); track opt) {
+          @for (opt of filteredOptions(); track $index) {
             <div 
               class="option" 
-              [class.selected]="opt === value"
+              [class.selected]="opt === value()"
               (click)="selectOption(opt, $event)"
             >
               {{ opt }}
